@@ -1030,7 +1030,7 @@ export function drawHud(ctx, view, state) {
   ctx.fillStyle = '#5a6a84';
   const hh = Math.floor(state.hour);
   const mm = Math.floor((state.hour - hh) * 60);
-  ctx.fillText(`Day 1  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${state.raining ? '🌧 Rain' : state.hour > 18.5 || state.hour < 6 ? '🌙 Night' : '☀ Sunny'} · ${state.district || ''}`, 34, 74);
+  ctx.fillText(`Day 1  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${state.raining ? '🌧 Rain' : state.hour > 18.5 || state.hour < 6 ? '🌙 Night' : '☀ Sunny'}`, 34, 74);
   ctx.fillStyle = COLORS.ink;
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.fillText(`💰 ¥${state.money}   🐟 ${state.cansTaken}/${state.cans.length}   📍 ${state.discovered.size}/${LANDMARKS.length}   🏅 ${state.achievements ? state.achievements.size : 0}/${ACHIEVEMENTS.length}`, 34, 98);
@@ -1148,7 +1148,7 @@ function drawMinimap(ctx, view, state) {
   ctx.fillStyle = '#eaf1fb';
   ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('🗺 Jinghai City 京海市', x + mw / 2, y + mh + 21);
+  ctx.fillText(`🗺 Jinghai City 京海市 · ${state.district || ''}`, x + mw / 2, y + mh + 21);
 }
 
 function drawJournal(ctx, view, state) {
