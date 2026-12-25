@@ -10,7 +10,7 @@ export function districtAt(x, y) {
   for (const d of DISTRICTS) {
     if (x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h) return d.name;
   }
-  return 'Jinghai City';
+  return 'Central Jinghai';
 }
 
 /** Day grade for the ending screen: exploration and thrift both count. */

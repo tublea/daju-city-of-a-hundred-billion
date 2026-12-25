@@ -1,4 +1,4 @@
-# Daju: City of a Hundred Billion （大橘 · 百亿之城）
+# Daju: City of a Hundred Billion
 
 [![make.fun bounty](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/tublea/daju-city-of-a-hundred-billion/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
@@ -24,7 +24,7 @@ starting today.
   helipad), Pawprint Café, Morning Market, Riverside Park, Rainbow Bridge,
   East Food Street, Kitten School, Grandpa's Bank, Jinghai Library,
   Paw Power Gym, Starlight Cinema, Metro Station, Riverside Harbor and
-  Grandpa's Ferris Wheel — with minimap icons, discovery toasts, bilingual
+  Grandpa's Ferris Wheel — with minimap icons, discovery toasts, English display-lettered
   street signs and neon signs after dark.
 - **Cross it your way**: walk, sprint (stamina), or ride Daju's bicycle
   (F to mount/park, bell included). Click to set a waypoint; scroll to zoom.

@@ -11,6 +11,33 @@ import { LANDMARKS, PARK, PLAZA } from './world.js';
 import { QUESTS, ACHIEVEMENTS } from './story.js';
 import { dayGrade } from './systems.js';
 
+// English display typography: an offline system-font stack (no webfont
+// downloads) styled with tracking, layered shadows, strokes and gradients,
+// so signs and titles read like painted lettering in still screenshots.
+const FONT_DISPLAY = "'Arial Rounded MT Bold','Trebuchet MS','Liberation Sans','DejaVu Sans',sans-serif";
+const FONT_SERIF = "Georgia,'Liberation Serif','DejaVu Serif',serif";
+const FONT_UI = "'Trebuchet MS','Liberation Sans','DejaVu Sans',sans-serif";
+function displayFont(size, weight = 900, serif = false) {
+  return `${weight} ${size}px ${serif ? FONT_SERIF : FONT_DISPLAY}`;
+}
+function artText(ctx, text, x, y, {
+  size = 20, weight = 900, serif = false, fill = '#fff8ea', stroke = null,
+  strokeWidth = 0, tracking = 0, shadow = 'rgba(20,28,48,0.45)', shadowBlur = 6,
+  shadowY = 3, maxWidth = undefined,
+} = {}) {
+  ctx.save();
+  ctx.font = displayFont(size, weight, serif);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${tracking}px`;
+  ctx.shadowColor = shadow; ctx.shadowBlur = shadowBlur; ctx.shadowOffsetY = shadowY;
+  if (stroke && strokeWidth) {
+    ctx.lineWidth = strokeWidth; ctx.strokeStyle = stroke; ctx.lineJoin = 'round';
+    ctx.strokeText(text, x, y, maxWidth);
+  }
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y, maxWidth);
+  ctx.restore();
+}
+
 function rr(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
@@ -413,8 +440,7 @@ function drawProps(ctx, view, state) {
       ctx.fillStyle = 'rgba(120,180,220,0.5)';
       rr(ctx, p.x - 52, p.y - 40, 104, 52, 8); ctx.fill();
       ctx.fillStyle = '#2b6cb0'; rr(ctx, p.x - 58, p.y - 52, 116, 14, 6); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('BUS · 公交站', p.x, p.y - 41);
+      ctx.textAlign = 'center'; artText(ctx, 'BUS STOP', p.x, p.y - 41, { size: 13, tracking: 1.6, stroke: 'rgba(20,50,90,0.65)', strokeWidth: 2 });
       ctx.fillStyle = '#9a6a44'; rr(ctx, p.x - 40, p.y - 8, 80, 10, 3); ctx.fill();
     } else if (p.kind === 'flower') {
       const cols = ['#ff6b9d', '#ffc93c', '#b197fc', '#ff8787'];
@@ -424,8 +450,7 @@ function drawProps(ctx, view, state) {
     } else if (p.kind === 'metro') {
       ctx.fillStyle = '#22304a'; rr(ctx, p.x - 74, p.y - 30, 148, 62, 12); ctx.fill();
       ctx.fillStyle = '#19b5a6'; rr(ctx, p.x - 74, p.y - 30, 148, 20, 10); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('🚇 METRO 地铁站', p.x, p.y - 15);
+      ctx.textAlign = 'center'; artText(ctx, '🚇 METRO STATION', p.x, p.y - 15, { size: 15, tracking: 1.2, stroke: 'rgba(8,80,74,0.7)', strokeWidth: 2.4 });
       ctx.fillStyle = '#ffd97a'; rr(ctx, p.x - 52, p.y + 2, 104, 22, 6); ctx.fill();
       ctx.fillStyle = '#22304a'; ctx.font = 'bold 12px system-ui, sans-serif';
       ctx.fillText('E — fast travel', p.x, p.y + 17);
@@ -434,8 +459,7 @@ function drawProps(ctx, view, state) {
       ctx.strokeStyle = '#7d5433'; ctx.lineWidth = 3;
       for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(p.x - 58 + i * 30, p.y - 14); ctx.lineTo(p.x - 58 + i * 30, p.y + 16); ctx.stroke(); }
       ctx.fillStyle = '#2b6cb0'; rr(ctx, p.x - 62, p.y - 52, 124, 28, 8); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('⛵ 码头 · E 钓鱼', p.x, p.y - 33);
+      ctx.textAlign = 'center'; artText(ctx, '⛵ HARBOR · E TO FISH', p.x, p.y - 33, { size: 14, tracking: 0.8, stroke: 'rgba(20,50,90,0.65)', strokeWidth: 2.2 });
     } else if (p.kind === 'ferris') {
       const Rr = 118, cy = p.y - 128, a0 = state.time * 0.12;
       ctx.strokeStyle = '#5d6d7e'; ctx.lineWidth = 9; ctx.lineCap = 'round';
@@ -475,8 +499,7 @@ function drawProps(ctx, view, state) {
       ctx.moveTo(p.x + 13, p.y - 66); ctx.lineTo(p.x + 7, p.y - 84); ctx.lineTo(p.x + 1, p.y - 67);
       ctx.fill(); // ears: Grandpa was a cat too
       rr(ctx, p.x - 15, p.y - 38, 30, 32, 8); ctx.fill();
-      ctx.fillStyle = '#5d6d7e'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('爷爷像', p.x, p.y + 12);
+      ctx.textAlign = 'center'; artText(ctx, 'GRANDPA', p.x, p.y + 12, { size: 11, serif: true, fill: '#46586e', tracking: 2, shadowBlur: 2, shadowY: 1 });
     }
   }
 }
@@ -669,8 +692,11 @@ function drawBuilding(ctx, b, state) {
   rr(ctx, b.x - 10, y + b.h - 29, 20, 13, 3); ctx.fill();
   if (b.sign) {
     const label = `${b.icon || ''} ${b.sign}`;
-    ctx.font = 'bold 19px system-ui, sans-serif';
-    const tw = ctx.measureText(label).width + 26;
+    ctx.font = displayFont(18, 900);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
+    const signSize = Math.min(18, 18 * (b.w + 70) / Math.max(1, ctx.measureText(label).width + 26));
+    ctx.font = displayFont(Math.max(12, signSize), 900);
+    const tw = ctx.measureText(label).width + 30;
     const sxp = rx + b.w / 2;
     ctx.save();
     if (dark > 0.28) { ctx.shadowColor = '#ff6b9d'; ctx.shadowBlur = 18; }
@@ -680,8 +706,8 @@ function drawBuilding(ctx, b, state) {
     ctx.strokeStyle = dark > 0.3 ? 'rgba(255,183,213,0.9)' : 'rgba(255,217,122,0.75)';
     ctx.lineWidth = 2;
     rr(ctx, sxp - tw / 2, ry - 42, tw, 30, 9); ctx.stroke();
-    ctx.fillStyle = '#fff8ea'; ctx.textAlign = 'center';
-    ctx.fillText(label, sxp, ry - 20);
+    ctx.textAlign = 'center';
+    artText(ctx, label, sxp, ry - 20, { size: Math.max(12, signSize), fill: '#fff8ea', stroke: 'rgba(70,24,64,0.55)', strokeWidth: 2.5, tracking: 1, shadowBlur: dark > 0.28 ? 12 : 5 });
   }
 }
 
@@ -744,18 +770,20 @@ function drawCar(ctx, car) {
   if (car.kind === 'bus') {
     ctx.fillStyle = '#bfe3f5';
     for (let i = 0; i < 5; i++) rr(ctx, -32 + i * 15, -14, 11, 28, 3), ctx.fill();
-    ctx.fillStyle = '#22304a'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('京海公交', 0, 3);
+    ctx.fillStyle = 'rgba(255,248,234,0.92)'; rr(ctx, -25, -7, 50, 14, 7); ctx.fill();
+    ctx.fillStyle = '#22304a'; ctx.font = displayFont(8, 900); ctx.textAlign = 'center';
+    ctx.fillText('JINGHAI BUS', 0, 3);
   }
   if (car.kind === 'taxi') {
     ctx.fillStyle = '#22304a'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('TAXI', 2, 4);
   }
-  ctx.fillStyle = shade(car.color, 1.12);
-  rr(ctx, -16, -16, 36, 32, 9); ctx.fill();
-  ctx.fillStyle = '#bfe3f5';
-  rr(ctx, -12, -13, 13, 26, 4); ctx.fill();
-  rr(ctx, 5, -13, 11, 26, 4); ctx.fill();
+  if (car.kind !== 'bus') { ctx.fillStyle = shade(car.color, 1.12); rr(ctx, -16, -16, 36, 32, 9); ctx.fill(); }
+  if (car.kind !== 'bus') {
+    ctx.fillStyle = '#bfe3f5';
+    rr(ctx, -12, -13, 13, 26, 4); ctx.fill();
+    rr(ctx, 5, -13, 11, 26, 4); ctx.fill();
+  }
   ctx.fillStyle = '#22252b';
   for (const [wx, wy] of [[-26, -20], [24, -20], [-26, 14], [24, 14]]) {
     rr(ctx, wx, wy, 15, 8, 3); ctx.fill();
@@ -890,8 +918,8 @@ export function drawAnimal(ctx, npc, state, isPlayer = false) {
   if (npc.noLabel) return;
   // Name plate for NPCs (and Daju).
   ctx.save();
-  ctx.font = 'bold 13px system-ui, sans-serif';
-  const label = isPlayer ? '大橘 Daju' : npc.name;
+  ctx.font = displayFont(13, 900);
+  const label = isPlayer ? 'DAJU' : npc.name;
   const tw = ctx.measureText(label).width + 16;
   ctx.fillStyle = isPlayer ? 'rgba(224,123,18,0.92)' : 'rgba(34,48,74,0.78)';
   rr(ctx, npc.x - tw / 2, npc.y - 86 - bob, tw, 20, 10); ctx.fill();
@@ -1023,9 +1051,8 @@ export function drawHud(ctx, view, state) {
   // Top-left: identity + resources.
   panel(ctx, 16, 16, 348, 96);
   ctx.fillStyle = COLORS.ink;
-  ctx.font = 'bold 21px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('🐱 大橘 · 百亿之城', 34, 48);
+  artText(ctx, '🐱 DAJU · HUNDRED BILLION CITY', 34, 48, { size: 19, fill: COLORS.ink, tracking: 0.4, shadow: 'rgba(224,123,18,0.35)', shadowBlur: 3, shadowY: 2, maxWidth: 318 });
   ctx.font = '15px system-ui, sans-serif';
   ctx.fillStyle = '#5a6a84';
   const hh = Math.floor(state.hour);
@@ -1146,9 +1173,8 @@ function drawMinimap(ctx, view, state) {
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.stroke();
   ctx.restore();
   ctx.fillStyle = '#eaf1fb';
-  ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`🗺 Jinghai City 京海市 · ${state.district || ''}`, x + mw / 2, y + mh + 21);
+  artText(ctx, `🗺 JINGHAI CITY · ${state.district || ''}`, x + mw / 2, y + mh + 21, { size: 12.5, fill: '#eaf1fb', tracking: 0.8, shadowBlur: 4, maxWidth: mw - 12 });
 }
 
 function drawJournal(ctx, view, state) {
@@ -1244,18 +1270,15 @@ export function drawOverlay(ctx, view, state) {
     titleGrad.addColorStop(0, '#ffffff');
     titleGrad.addColorStop(0.6, '#fff3d6');
     titleGrad.addColorStop(1, '#ffc93c');
-    ctx.fillStyle = titleGrad;
-    ctx.font = '900 76px system-ui, sans-serif';
-    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
-    ctx.fillText('大橘 · 百亿之城', w / 2, h * 0.30);
-    ctx.font = '700 30px system-ui, sans-serif';
-    ctx.fillStyle = '#ffd97a';
-    ctx.fillText('DAJU: CITY OF A HUNDRED BILLION', w / 2, h * 0.30 + 52);
+    // Layered display lettering: deep offset shadow, dark outline, gold fill.
+    artText(ctx, 'DAJU', w / 2 + 5, h * 0.30 + 6, { size: 104, fill: 'rgba(80,35,8,0.55)', tracking: 10, shadowBlur: 0, shadowY: 0 });
+    artText(ctx, 'DAJU', w / 2, h * 0.30, { size: 104, fill: titleGrad, stroke: 'rgba(74,38,10,0.88)', strokeWidth: 7, tracking: 10, shadowBlur: 20, shadowY: 7 });
+    artText(ctx, 'CITY OF A HUNDRED BILLION', w / 2, h * 0.30 + 54, { size: 31, serif: true, fill: '#ffd97a', stroke: 'rgba(60,32,8,0.75)', strokeWidth: 4, tracking: 5, shadowBlur: 12, shadowY: 4 });
     ctx.shadowBlur = 8;
     ctx.font = '20px system-ui, sans-serif';
     ctx.fillStyle = '#eaf1fb';
-    ctx.fillText('A junior clerk cat. One hundred billion. Nine trials of independent living.', w / 2, h * 0.30 + 96);
-    ctx.fillText('16 landmarks · 16 citizens · boats, metro, fishing, Ferris wheel — one living city.', w / 2, h * 0.30 + 126);
+    ctx.fillText('A junior clerk cat. One hundred billion. Nine trials of independent living.', w / 2, h * 0.30 + 98);
+    ctx.fillText('16 landmarks · 16 citizens · boats, metro, fishing, Ferris wheel — one living city.', w / 2, h * 0.30 + 128);
     const pulse = 1 + Math.sin(state.time * 3.4) * 0.03;
     ctx.save();
     ctx.translate(w / 2, h * 0.72);
