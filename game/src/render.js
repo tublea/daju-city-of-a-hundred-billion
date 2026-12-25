@@ -14,6 +14,7 @@ function rr(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
+function hash2(x, y) { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   const r = clamp(Math.round(((n >> 16) & 255) * f), 0, 255);
@@ -60,6 +61,31 @@ export function drawWorld(ctx, view, state) {
   }
   drawClouds(ctx, view, state);
   if (state.raining) drawRain(ctx, view, state);
+  // Warm colour grade + vignette for a painted, cinematic still.
+  const grade = ctx.createLinearGradient(0, 0, w, h);
+  grade.addColorStop(0, 'rgba(255,190,90,0.07)');
+  grade.addColorStop(0.55, 'rgba(255,255,255,0)');
+  grade.addColorStop(1, 'rgba(40,70,160,0.09)');
+  ctx.fillStyle = grade; ctx.fillRect(0, 0, w, h);
+  const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.max(w, h) * 0.78);
+  vig.addColorStop(0, 'rgba(10,16,38,0)');
+  vig.addColorStop(1, 'rgba(10,16,38,0.30)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+  // Fireflies drift over the night city.
+  if (dark > 0.35) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 46; i++) {
+      const fx = ((hash2(i, 7) * (w + 120) + Math.sin(state.time * 0.7 + i * 2.3) * 34) % (w + 80)) - 40;
+      const fy = (hash2(i, 13) * h + Math.cos(state.time * 0.9 + i * 1.7) * 22 + h) % h;
+      const tw = 0.35 + 0.65 * Math.abs(Math.sin(state.time * 2.2 + i * 1.9));
+      const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, 13);
+      g.addColorStop(0, `rgba(255,236,150,${0.75 * tw})`);
+      g.addColorStop(1, 'rgba(255,236,150,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(fx, fy, 13, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
 function visible(view, x, y, pad = 420) {
@@ -79,11 +105,43 @@ function drawGround(ctx, view, state) {
     ctx.fillStyle = d.tint;
     ctx.fillRect(d.x, d.y, d.w, d.h);
   }
+  // Grass texture: deterministic speckles, clover patches, tiny wildflowers.
+  const gx0 = Math.floor(view.camX / 46) * 46, gy0 = Math.floor(view.camY / 46) * 46;
+  for (let gx = gx0; gx < view.camX + view.w / view.zoom + 46; gx += 46) {
+    for (let gy = gy0; gy < view.camY + view.h / view.zoom + 46; gy += 46) {
+      const n = hash2(gx, gy);
+      const px = gx + n * 38, py = gy + hash2(gy, gx) * 38;
+      if (n > 0.72) {
+        ctx.fillStyle = n > 0.9 ? 'rgba(255,214,120,0.85)' : 'rgba(255,183,213,0.8)';
+        ctx.beginPath(); ctx.arc(px, py, 2.6, 0, TAU); ctx.fill();
+      } else {
+        ctx.strokeStyle = n > 0.4 ? 'rgba(46,120,52,0.5)' : 'rgba(150,220,110,0.55)';
+        ctx.lineWidth = 2; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(px, py); ctx.lineTo(px - 3, py - 7);
+        ctx.moveTo(px + 4, py); ctx.lineTo(px + 6, py - 8);
+        ctx.stroke();
+      }
+    }
+  }
   ctx.fillStyle = COLORS.pavement;
   for (const b of state.buildings) {
     if (!visible(view, b.x, b.y, 300)) continue;
     rr(ctx, b.x - b.w / 2 - 22, b.y - b.h / 2 - 22, b.w + 44, b.h + 44, 14);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(120,130,140,0.45)'; ctx.lineWidth = 2.4;
+    rr(ctx, b.x - b.w / 2 - 22, b.y - b.h / 2 - 22, b.w + 44, b.h + 44, 14);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(140,150,160,0.28)'; ctx.lineWidth = 1.6;
+    for (let px = b.x - b.w / 2 + 18; px < b.x + b.w / 2 + 20; px += 42) {
+      ctx.beginPath(); ctx.moveTo(px, b.y - b.h / 2 - 20); ctx.lineTo(px, b.y + b.h / 2 + 20); ctx.stroke();
+    }
+    // Hedge dots along the pavement edge.
+    ctx.fillStyle = '#4da653';
+    for (let hx = b.x - b.w / 2 - 14; hx <= b.x + b.w / 2 + 14; hx += 34) {
+      if (Math.abs(hx - b.x) < 34) continue;
+      ctx.beginPath(); ctx.arc(hx, b.y + b.h / 2 + 16, 8 + hash2(hx, b.y) * 4, 0, TAU); ctx.fill();
+    }
   }
 }
 
@@ -94,6 +152,20 @@ function drawRoads(ctx, view) {
   ctx.fillStyle = COLORS.asphalt;
   for (const y of ROADS_Y) ctx.fillRect(0, y - ROAD_W / 2, WORLD.width, ROAD_W);
   for (const x of ROADS_X) ctx.fillRect(x - ROAD_W / 2, 0, ROAD_W, WORLD.height);
+  // Pale kerbs + solid edge lines so streets read as built surfaces.
+  ctx.fillStyle = '#d7dde2';
+  for (const y of ROADS_Y) { ctx.fillRect(0, y - ROAD_W / 2 - 8, WORLD.width, 8); ctx.fillRect(0, y + ROAD_W / 2, WORLD.width, 8); }
+  for (const x of ROADS_X) { ctx.fillRect(x - ROAD_W / 2 - 8, 0, 8, WORLD.height); ctx.fillRect(x + ROAD_W / 2, 0, 8, WORLD.height); }
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  for (const y of ROADS_Y) { ctx.fillRect(0, y - ROAD_W / 2 + 7, WORLD.width, 4); ctx.fillRect(0, y + ROAD_W / 2 - 11, WORLD.width, 4); }
+  for (const x of ROADS_X) { ctx.fillRect(x - ROAD_W / 2 + 7, 0, 4, WORLD.height); ctx.fillRect(x + ROAD_W / 2 - 11, 0, 4, WORLD.height); }
+  // Asphalt grain.
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  for (let i = 0; i < 260; i++) {
+    const px = view.camX + hash2(i, 31) * (view.w / view.zoom);
+    const py = view.camY + hash2(i, 47) * (view.h / view.zoom);
+    ctx.fillRect(px, py, 3, 3);
+  }
   // Lane dashes.
   ctx.fillStyle = COLORS.lane;
   for (const y of ROADS_Y) for (let x = 20; x < WORLD.width; x += 72) ctx.fillRect(x, y - 3, 38, 6);
@@ -134,6 +206,24 @@ function drawRiver(ctx, view, state) {
     ctx.moveTo(x, y);
     ctx.lineTo(x + 16 + (i % 3) * 7, y);
     ctx.stroke();
+  }
+  // Layered wave arcs + golden reflection streaks at dusk.
+  const dusk = Math.max(0, 1 - Math.abs(state.hour - 18.4) / 1.6);
+  ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {
+    const wx = r.x + 16 + hash2(i, 61) * (r.width - 32);
+    const wy = ((hash2(i, 67) * WORLD.height + state.time * 30) % (WORLD.height + 60)) - 30;
+    if (!visible(view, wx, wy, 70)) continue;
+    ctx.strokeStyle = dusk > 0.25 && i % 3 === 0 ? `rgba(255,170,80,${0.55 * dusk})` : 'rgba(210,240,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(wx, wy, 11 + (i % 4) * 4, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+  }
+  // Bank stones.
+  ctx.fillStyle = '#c9b183';
+  for (let y = Math.floor(view.camY / 54) * 54; y < view.camY + view.h / view.zoom + 54; y += 54) {
+    ctx.beginPath(); ctx.ellipse(r.x - 13, y + hash2(y, 3) * 30, 11, 7, 0.4, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(r.x + r.width + 13, y + 24 + hash2(y, 5) * 30, 11, 7, -0.4, 0, TAU); ctx.fill();
   }
   // Bridges where roads cross, with rainbow rails on the middle one.
   for (const y of ROADS_Y) {
@@ -287,8 +377,24 @@ function drawProps(ctx, view, state) {
       ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#fff';
       for (let i = -2; i <= 2; i++) ctx.fillRect(p.x + i * 12 - 3, p.y - 22 + Math.abs(i) * 4, 6, 14);
+      // Goods piles on the counter.
+      const goods = ['#ff8787', '#ffd43b', '#69db7c', '#ffa94d'];
+      for (let gi = 0; gi < 4; gi++) {
+        ctx.fillStyle = goods[(gi + Math.floor(p.hue * 4)) % 4];
+        ctx.beginPath(); ctx.arc(p.x - 16 + gi * 11, p.y + 8, 5.5, 0, TAU); ctx.fill();
+      }
+      // String lights under the awning, glowing after dark.
+      for (let li = -3; li <= 3; li++) {
+        const lx = p.x + li * 9, ly = p.y - 6 + Math.abs(li) * 1.6;
+        if (darkness(state.hour) > 0.25) {
+          ctx.fillStyle = 'rgba(255,214,120,0.4)';
+          ctx.beginPath(); ctx.arc(lx, ly, 8, 0, TAU); ctx.fill();
+        }
+        ctx.fillStyle = ['#ffd97a', '#ff8fab', '#8ce8d8'][Math.abs(li) % 3];
+        ctx.beginPath(); ctx.arc(lx, ly, 3, 0, TAU); ctx.fill();
+      }
       ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('🐟', p.x, p.y + 16);
+      ctx.fillText('🐟', p.x, p.y + 22);
     } else if (p.kind === 'busstop') {
       ctx.fillStyle = 'rgba(120,180,220,0.5)';
       rr(ctx, p.x - 52, p.y - 40, 104, 52, 8); ctx.fill();
@@ -364,54 +470,153 @@ function drawBuilding(ctx, b, state) {
   const lift = Math.min(150, 14 + b.floors * 11);
   const x = b.x - b.w / 2, y = b.y - b.h / 2;
   const dark = darkness(state.hour);
-  // Shadow, side wall, front wall, roof.
-  ctx.fillStyle = 'rgba(30,45,70,0.20)';
-  rr(ctx, x + 16, y + 14, b.w, b.h, 8); ctx.fill();
-  ctx.fillStyle = shade(b.color, 0.72);
-  ctx.beginPath();
-  ctx.moveTo(x + b.w, y); ctx.lineTo(x + b.w, y - lift); ctx.lineTo(x + b.w, y + b.h - lift); ctx.lineTo(x + b.w, y + b.h);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = shade(b.color, 0.88);
+  // Long soft shadow cast to the south-east.
+  ctx.fillStyle = 'rgba(28,42,68,0.20)';
+  rr(ctx, x + 22, y + 20, b.w, b.h, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(28,42,68,0.10)';
+  rr(ctx, x + 40, y + 34, b.w, b.h, 12); ctx.fill();
+  // Side wall with its own lit windows.
+  const sideGrad = ctx.createLinearGradient(x + b.w, y - lift, x + b.w, y + b.h);
+  sideGrad.addColorStop(0, shade(b.color, 0.78));
+  sideGrad.addColorStop(1, shade(b.color, 0.58));
+  ctx.fillStyle = sideGrad;
+  ctx.fillRect(x + b.w - 26, y + b.h - lift, 26, lift);
+  // Front wall: vertical gradient + floor bands.
+  const wallGrad = ctx.createLinearGradient(x, y + b.h - lift, x, y + b.h);
+  wallGrad.addColorStop(0, shade(b.color, 1.02));
+  wallGrad.addColorStop(1, shade(b.color, 0.8));
+  ctx.fillStyle = wallGrad;
   ctx.fillRect(x, y + b.h - lift, b.w, lift);
-  ctx.fillStyle = b.roof;
-  rr(ctx, x - 4, y - lift - 4, b.w + 8, b.h + 8, 8); ctx.fill();
-  ctx.fillStyle = shade(b.roof, 1.14);
-  rr(ctx, x + 8, y - lift + 8, b.w - 16, b.h - 16, 6); ctx.fill();
-  // Roof details: AC units, water tanks, a helipad on the tower.
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  for (let fy = y + b.h - lift + 28; fy < y + b.h - 6; fy += 30) ctx.fillRect(x, fy, b.w, 3);
+  // Roof: parapet, tiled gradient surface, inner court.
+  const roofGrad = ctx.createLinearGradient(x, y - lift, x + b.w, y - lift + b.h);
+  roofGrad.addColorStop(0, shade(b.roof, 1.16));
+  roofGrad.addColorStop(0.55, b.roof);
+  roofGrad.addColorStop(1, shade(b.roof, 0.82));
+  ctx.fillStyle = shade(b.roof, 0.66);
+  rr(ctx, x - 7, y - lift - 5, b.w + 14, b.h + 12, 10); ctx.fill();
+  ctx.fillStyle = roofGrad;
+  rr(ctx, x - 3, y - lift - 3, b.w + 6, b.h + 6, 8); ctx.fill();
+  // Roof tile seams.
+  ctx.strokeStyle = 'rgba(0,0,0,0.13)'; ctx.lineWidth = 2;
+  for (let tx = x + 22; tx < x + b.w - 8; tx += 30) {
+    ctx.beginPath(); ctx.moveTo(tx, y - lift + 4); ctx.lineTo(tx, y - lift + b.h - 4); ctx.stroke();
+  }
+  for (let ty = y - lift + 24; ty < y - lift + b.h - 8; ty += 30) {
+    ctx.beginPath(); ctx.moveTo(x + 4, ty); ctx.lineTo(x + b.w - 4, ty); ctx.stroke();
+  }
+  // Skylight strip catching the sky.
+  ctx.fillStyle = dark > 0.3 ? 'rgba(255,217,122,0.85)' : 'rgba(190,227,245,0.8)';
+  rr(ctx, x + b.w * 0.18, y - lift + b.h * 0.16, b.w * 0.3, 15, 6); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
+  rr(ctx, x + b.w * 0.18, y - lift + b.h * 0.16, b.w * 0.3, 15, 6); ctx.stroke();
+  // Rooftop garden / pool on some buildings.
+  if (b.seed > 0.62 && !b.tower) {
+    ctx.fillStyle = '#57b25e';
+    rr(ctx, x + b.w * 0.56, y - lift + b.h * 0.52, b.w * 0.34, b.h * 0.34, 10); ctx.fill();
+    ctx.fillStyle = '#7ac74f';
+    for (let i = 0; i < 7; i++) {
+      ctx.beginPath();
+      ctx.arc(x + b.w * (0.62 + hash2(i, b.seed * 99) * 0.22), y - lift + b.h * (0.58 + hash2(i, b.seed * 57) * 0.22), 8, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ff8fab';
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.arc(x + b.w * (0.6 + hash2(i, b.seed * 31) * 0.26), y - lift + b.h * (0.56 + hash2(i, b.seed * 77) * 0.26), 3.4, 0, TAU);
+      ctx.fill();
+    }
+  } else if (b.seed < 0.3 && !b.tower) {
+    ctx.fillStyle = '#4fc3e8';
+    rr(ctx, x + b.w * 0.58, y - lift + b.h * 0.5, b.w * 0.32, b.h * 0.36, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3;
+    rr(ctx, x + b.w * 0.58, y - lift + b.h * 0.5, b.w * 0.32, b.h * 0.36, 14); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(x + b.w * 0.7, y - lift + b.h * 0.66, 16, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+  }
+  // AC units with fan circles.
   const units = 1 + Math.floor(b.seed * 3);
   for (let i = 0; i < units; i++) {
     const ux = x + 16 + ((b.seed * 997 + i * 61) % Math.max(20, b.w - 52));
     const uy = y - lift + 14 + ((b.seed * 613 + i * 47) % Math.max(16, b.h - 48));
-    rr(ctx, ux, uy, 24, 18, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(240,244,248,0.92)';
+    rr(ctx, ux, uy, 26, 20, 4); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,105,125,0.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ux + 13, uy + 10, 6.5, 0, TAU); ctx.stroke();
   }
   if (b.tower) {
     ctx.strokeStyle = '#ffe9a3'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.arc(b.x, b.y - lift, 52, 0, TAU); ctx.stroke();
     ctx.fillStyle = '#ffe9a3'; ctx.font = 'bold 54px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('H', b.x, b.y - lift + 19);
+    // Antenna with blinking beacon.
+    ctx.strokeStyle = '#46536b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(b.x + b.w * 0.32, y - lift + 20); ctx.lineTo(b.x + b.w * 0.32, y - lift - 58); ctx.stroke();
+    if (Math.sin(state.time * 3.2) > 0) {
+      ctx.fillStyle = '#ff5252';
+      ctx.beginPath(); ctx.arc(b.x + b.w * 0.32, y - lift - 62, 6, 0, TAU); ctx.fill();
+    }
   }
-  // Windows on the front wall; more lit as night falls.
+  // Windows: framed, some curtained, warm glow spilling at night.
   const cols = Math.max(2, Math.floor(b.w / 34));
   const rows = Math.max(1, Math.floor(lift / 30));
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const litSeed = (b.seed * 7919 + r * 131 + c * 17) % 1;
       const lit = litSeed < 0.18 + dark * 0.62;
-      ctx.fillStyle = lit ? '#ffd97a' : 'rgba(70,100,135,0.55)';
       const wx = x + 14 + c * ((b.w - 28) / Math.max(1, cols - 1 || 1));
-      ctx.fillRect(wx - 7, y + b.h - lift + 10 + r * 30, 14, 18);
+      const wy = y + b.h - lift + 10 + r * 30;
+      if (lit && dark > 0.25) {
+        ctx.fillStyle = `rgba(255,196,86,${0.22 * dark})`;
+        ctx.beginPath(); ctx.arc(wx, wy + 9, 17, 0, TAU); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillRect(wx - 8.5, wy - 1.5, 17, 21);
+      const winGrad = ctx.createLinearGradient(wx, wy, wx, wy + 18);
+      if (lit) { winGrad.addColorStop(0, '#ffe9a3'); winGrad.addColorStop(1, '#ffb84d'); }
+      else { winGrad.addColorStop(0, '#a8cdea'); winGrad.addColorStop(1, '#5d84ad'); }
+      ctx.fillStyle = winGrad;
+      ctx.fillRect(wx - 7, wy, 14, 18);
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx, wy + 18); ctx.stroke();
+      if (litSeed > 0.55 && litSeed < 0.72) { // curtain
+        ctx.fillStyle = 'rgba(255,143,171,0.85)';
+        ctx.fillRect(wx - 7, wy, 6, 18);
+      }
     }
   }
-  // Door + sign for landmarks.
+  // Striped awning + door + step.
+  const awn = ['#ff6b6b', '#19b5a6', '#ffa94d', '#4dabf7'][Math.floor(b.seed * 4)];
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 ? '#fff8ea' : awn;
+    ctx.beginPath();
+    ctx.moveTo(b.x - 42 + i * 14, y + b.h - 44);
+    ctx.lineTo(b.x - 35 + i * 14, y + b.h - 30);
+    ctx.lineTo(b.x - 21 + i * 14, y + b.h - 30);
+    ctx.lineTo(b.x - 28 + i * 14, y + b.h - 44);
+    ctx.closePath(); ctx.fill();
+  }
   ctx.fillStyle = '#4a3728';
   rr(ctx, b.x - 15, y + b.h - 34, 30, 34, 5); ctx.fill();
+  ctx.fillStyle = dark > 0.3 ? '#ffd97a' : '#bfe3f5';
+  rr(ctx, b.x - 10, y + b.h - 29, 20, 13, 3); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.fillRect(b.x - 24, y + b.h, 48, 6);
   if (b.sign) {
-    ctx.fillStyle = dark > 0.3 ? 'rgba(120,20,90,0.94)' : 'rgba(34,48,74,0.92)';
     const label = `${b.icon || ''} ${b.sign}`;
     ctx.font = 'bold 19px system-ui, sans-serif';
     const tw = ctx.measureText(label).width + 26;
+    ctx.save();
+    if (dark > 0.28) { ctx.shadowColor = '#ff6b9d'; ctx.shadowBlur = 18; }
+    ctx.fillStyle = dark > 0.3 ? 'rgba(120,20,90,0.96)' : 'rgba(34,48,74,0.94)';
     rr(ctx, b.x - tw / 2, y - lift - 42, tw, 30, 9); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = dark > 0.3 ? 'rgba(255,183,213,0.9)' : 'rgba(255,217,122,0.75)';
+    ctx.lineWidth = 2;
+    rr(ctx, b.x - tw / 2, y - lift - 42, tw, 30, 9); ctx.stroke();
     ctx.fillStyle = '#fff8ea'; ctx.textAlign = 'center';
     ctx.fillText(label, b.x, y - lift - 20);
   }
@@ -425,13 +630,22 @@ function drawTree(ctx, t, state) {
   ctx.fillRect(t.x - 4, t.y - 12, 8, 18);
   const greens = ['#3f9e4d', '#57b25e', '#2f8f57', '#7ac74f'];
   const base = greens[Math.floor(t.hue * greens.length)];
-  ctx.fillStyle = shade(base, 0.82);
+  const canopy = ctx.createRadialGradient(t.x - t.r * 0.3 + sway, t.y - t.r * 1.05, t.r * 0.15, t.x + sway, t.y - t.r * 0.7, t.r * 1.35);
+  canopy.addColorStop(0, shade(base, 1.32));
+  canopy.addColorStop(0.55, base);
+  canopy.addColorStop(1, shade(base, 0.68));
+  ctx.fillStyle = canopy;
   ctx.beginPath(); ctx.arc(t.x + sway, t.y - t.r * 0.55, t.r, 0, TAU); ctx.fill();
-  ctx.fillStyle = base;
   ctx.beginPath(); ctx.arc(t.x - t.r * 0.35 + sway, t.y - t.r * 0.85, t.r * 0.68, 0, TAU); ctx.fill();
   ctx.beginPath(); ctx.arc(t.x + t.r * 0.38 + sway, t.y - t.r * 0.9, t.r * 0.6, 0, TAU); ctx.fill();
-  ctx.fillStyle = shade(base, 1.18);
-  ctx.beginPath(); ctx.arc(t.x - t.r * 0.2 + sway, t.y - t.r * 1.12, t.r * 0.42, 0, TAU); ctx.fill();
+  // Leaf clusters + fruit dots.
+  for (let i = 0; i < 9; i++) {
+    const a = t.seed * 31 + i * 2.4;
+    const lx = t.x + Math.cos(a) * t.r * 0.62 + sway;
+    const ly = t.y - t.r * 0.8 + Math.sin(a) * t.r * 0.42;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255,150,80,0.95)' : 'rgba(190,240,150,0.5)';
+    ctx.beginPath(); ctx.arc(lx, ly, i % 3 === 0 ? 3.6 : 5.5, 0, TAU); ctx.fill();
+  }
   if (t.hue > 0.82) { // blossom trees
     ctx.fillStyle = 'rgba(255,183,213,0.85)';
     for (let i = 0; i < 6; i++) {
@@ -785,6 +999,10 @@ function panel(ctx, x, y, w, h, fill = 'rgba(255,248,234,0.92)') {
   ctx.fillStyle = fill;
   rr(ctx, x, y, w, h, 16);
   ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1.6;
+  rr(ctx, x + 1, y + 1, w - 2, h - 2, 15);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -891,7 +1109,11 @@ export function drawOverlay(ctx, view, state) {
   ctx.fillRect(0, 0, w, h);
   ctx.textAlign = 'center';
   if (state.screen === 'title') {
-    ctx.fillStyle = '#fff8ea';
+    const titleGrad = ctx.createLinearGradient(0, h * 0.30 - 76, 0, h * 0.30 + 8);
+    titleGrad.addColorStop(0, '#ffffff');
+    titleGrad.addColorStop(0.6, '#fff3d6');
+    titleGrad.addColorStop(1, '#ffc93c');
+    ctx.fillStyle = titleGrad;
     ctx.font = '900 76px system-ui, sans-serif';
     ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
     ctx.fillText('大橘 · 百亿之城', w / 2, h * 0.30);
