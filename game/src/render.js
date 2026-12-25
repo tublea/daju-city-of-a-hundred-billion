@@ -8,7 +8,8 @@
 
 import { WORLD, ROADS_X, ROADS_Y, ROAD_W, COLORS, DISTRICTS, clamp, TAU } from './config.js';
 import { LANDMARKS, PARK, PLAZA } from './world.js';
-import { QUESTS } from './story.js';
+import { QUESTS, ACHIEVEMENTS } from './story.js';
+import { dayGrade } from './systems.js';
 
 function rr(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -451,6 +452,20 @@ function drawProps(ctx, view, state) {
       }
       ctx.fillStyle = '#fff8ea'; ctx.beginPath(); ctx.arc(p.x, cy, 15, 0, TAU); ctx.fill();
       ctx.font = '17px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🎡', p.x, cy + 6);
+    } else if (p.kind === 'garden') {
+      // Hidden flower arch — Grandpa's secret garden, off the minimap.
+      ctx.strokeStyle = '#7d5433'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x - 46, p.y + 22); ctx.quadraticCurveTo(p.x, p.y - 78, p.x + 46, p.y + 22); ctx.stroke();
+      const cols = ['#ff6b9d', '#ffc93c', '#b197fc', '#ff8787', '#8ce8d8'];
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10, gx = p.x - 46 + t * 92, gy = p.y + 22 - Math.sin(t * Math.PI) * 72;
+        ctx.fillStyle = cols[i % 5];
+        for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(gx + Math.cos(k * 1.26) * 6, gy + Math.sin(k * 1.26) * 6, 5, 0, TAU); ctx.fill(); }
+        ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(gx, gy, 3.6, 0, TAU); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,214,120,0.9)';
+      ctx.beginPath(); ctx.arc(p.x, p.y + 6, 13 + Math.sin(state.time * 3) * 2, 0, TAU); ctx.fill();
+      ctx.font = '15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🧧', p.x, p.y + 11);
     } else if (p.kind === 'statue') {
       ctx.fillStyle = '#a8b2bd'; rr(ctx, p.x - 30, p.y - 8, 60, 26, 4); ctx.fill();
       ctx.fillStyle = '#c3ccd6';
@@ -473,6 +488,7 @@ function drawSorted(ctx, view, state) {
   for (const t of state.trees) if (visible(view, t.x, t.y, 200)) items.push({ y: t.y + 8, draw: () => drawTree(ctx, t, state) });
   for (const car of state.cars) if (visible(view, car.x, car.y, 240)) items.push({ y: car.y + 14, draw: () => drawCar(ctx, car) });
   for (const npc of state.npcs) items.push({ y: npc.y + 14, draw: () => drawAnimal(ctx, npc, state) });
+  for (const ped of state.pedestrians || []) if (visible(view, ped.x, ped.y, 160)) items.push({ y: ped.y + 14, draw: () => drawAnimal(ctx, ped, state) });
   items.push({ y: state.bike.y + 10, draw: () => drawBike(ctx, state.bike, state) });
   items.push({ y: state.player.y + 16, draw: () => drawPlayer(ctx, state) });
   items.sort((a, b) => a.y - b.y);
@@ -720,8 +736,21 @@ function drawCar(ctx, car) {
   ctx.rotate(car.angle);
   ctx.fillStyle = 'rgba(20,32,58,0.28)';
   rr(ctx, -28, -6, 74, 32, 10); ctx.fill();
-  ctx.fillStyle = car.color;
+  const long = car.kind === 'bus' || car.kind === 'truck';
+  if (long) ctx.scale(1.55, 1.12);
+  ctx.fillStyle = car.kind === 'taxi' ? '#ffc93c' : car.color;
   rr(ctx, -38, -19, 76, 38, 12); ctx.fill();
+  if (car.kind === 'truck') { ctx.fillStyle = '#f1f4f8'; rr(ctx, -36, -16, 44, 32, 4); ctx.fill(); }
+  if (car.kind === 'bus') {
+    ctx.fillStyle = '#bfe3f5';
+    for (let i = 0; i < 5; i++) rr(ctx, -32 + i * 15, -14, 11, 28, 3), ctx.fill();
+    ctx.fillStyle = '#22304a'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('京海公交', 0, 3);
+  }
+  if (car.kind === 'taxi') {
+    ctx.fillStyle = '#22304a'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('TAXI', 2, 4);
+  }
   ctx.fillStyle = shade(car.color, 1.12);
   rr(ctx, -16, -16, 36, 32, 9); ctx.fill();
   ctx.fillStyle = '#bfe3f5';
@@ -848,6 +877,8 @@ export function drawAnimal(ctx, npc, state, isPlayer = false) {
   ctx.beginPath();
   ctx.moveTo(-2.4, -26.4); ctx.lineTo(2.4, -26.4); ctx.lineTo(0, -23.6);
   ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,140,160,0.55)'; // blush cheeks
+  ctx.beginPath(); ctx.ellipse(-11, -25, 4.6, 3, 0, 0, TAU); ctx.ellipse(11, -25, 4.6, 3, 0, 0, TAU); ctx.fill();
   ctx.strokeStyle = 'rgba(60,60,60,0.5)'; ctx.lineWidth = 1.3;
   for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
     ctx.beginPath();
@@ -856,6 +887,7 @@ export function drawAnimal(ctx, npc, state, isPlayer = false) {
     ctx.stroke();
   }
   ctx.restore();
+  if (npc.noLabel) return;
   // Name plate for NPCs (and Daju).
   ctx.save();
   ctx.font = 'bold 13px system-ui, sans-serif';
@@ -989,7 +1021,7 @@ export function drawHud(ctx, view, state) {
   ctx.save();
   ctx.textBaseline = 'alphabetic';
   // Top-left: identity + resources.
-  panel(ctx, 16, 16, 300, 96);
+  panel(ctx, 16, 16, 348, 96);
   ctx.fillStyle = COLORS.ink;
   ctx.font = 'bold 21px system-ui, sans-serif';
   ctx.textAlign = 'left';
@@ -998,15 +1030,15 @@ export function drawHud(ctx, view, state) {
   ctx.fillStyle = '#5a6a84';
   const hh = Math.floor(state.hour);
   const mm = Math.floor((state.hour - hh) * 60);
-  ctx.fillText(`Day 1  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${state.raining ? '🌧 Rain' : state.hour > 18.5 || state.hour < 6 ? '🌙 Night' : '☀ Sunny'}`, 34, 74);
+  ctx.fillText(`Day 1  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${state.raining ? '🌧 Rain' : state.hour > 18.5 || state.hour < 6 ? '🌙 Night' : '☀ Sunny'} · ${state.district || ''}`, 34, 74);
   ctx.fillStyle = COLORS.ink;
   ctx.font = 'bold 16px system-ui, sans-serif';
-  ctx.fillText(`💰 ¥${state.money}   🐟 ${state.cansTaken}/${state.cans.length}   📍 ${state.discovered.size}/${LANDMARKS.length}`, 34, 98);
+  ctx.fillText(`💰 ¥${state.money}   🐟 ${state.cansTaken}/${state.cans.length}   📍 ${state.discovered.size}/${LANDMARKS.length}   🏅 ${state.achievements ? state.achievements.size : 0}/${ACHIEVEMENTS.length}`, 34, 98);
   // Stamina bar.
   ctx.fillStyle = 'rgba(34,48,74,0.18)';
-  rr(ctx, 206, 62, 92, 10, 5); ctx.fill();
+  rr(ctx, 244, 62, 92, 10, 5); ctx.fill();
   ctx.fillStyle = state.stamina > 25 ? COLORS.teal : COLORS.pink;
-  rr(ctx, 206, 62, 92 * (state.stamina / 100), 10, 5); ctx.fill();
+  rr(ctx, 244, 62, 92 * (state.stamina / 100), 10, 5); ctx.fill();
 
   // Quest tracker, top centre.
   const q = QUESTS[state.questIndex];
@@ -1031,12 +1063,12 @@ export function drawHud(ctx, view, state) {
 
   drawMinimap(ctx, view, state);
 
-  // Controls hint, bottom-left.
-  panel(ctx, 16, view.h - 58, 560, 42, 'rgba(23,35,59,0.72)');
+  // Controls hint, bottom-left (title screen shows feature chips instead).
+  if (state.screen !== 'title') panel(ctx, 16, view.h - 58, 560, 42, 'rgba(23,35,59,0.72)');
   ctx.fillStyle = '#eaf1fb';
   ctx.font = '14px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('WASD move · Shift sprint · F bike · E talk · Click waypoint · Wheel zoom · M mute', 32, view.h - 31);
+  if (state.screen !== 'title') ctx.fillText('WASD move · Shift sprint · F bike · E talk/shop · Tab journal · K save · Wheel zoom', 32, view.h - 31);
 
   if (state.toast && state.toast.until > state.time) {
     ctx.font = 'bold 18px system-ui, sans-serif';
@@ -1046,6 +1078,7 @@ export function drawHud(ctx, view, state) {
     ctx.textAlign = 'center';
     ctx.fillText(state.toast.text, w / 2, view.h - 98);
   }
+  if (state.journal) drawJournal(ctx, view, state);
   if (state.dialogue) drawDialogue(ctx, view, state);
   ctx.restore();
 }
@@ -1118,6 +1151,32 @@ function drawMinimap(ctx, view, state) {
   ctx.fillText('🗺 Jinghai City 京海市', x + mw / 2, y + mh + 21);
 }
 
+function drawJournal(ctx, view, state) {
+  const bw = 620, bh = 470, x = view.w / 2 - bw / 2, y = view.h / 2 - bh / 2;
+  panel(ctx, x, y, bw, bh, 'rgba(255,248,234,0.98)');
+  ctx.fillStyle = COLORS.ink; ctx.textAlign = 'left';
+  ctx.font = '900 26px system-ui, sans-serif';
+  ctx.fillText('📖 Daju’s Journal — Trial One', x + 30, y + 46);
+  ctx.font = 'bold 16px system-ui, sans-serif'; ctx.fillStyle = COLORS.accentDark;
+  ctx.fillText('Story quests', x + 30, y + 82);
+  ctx.font = '15px system-ui, sans-serif';
+  QUESTS.forEach((q, i) => {
+    const done = i < state.questIndex, now = i === state.questIndex;
+    ctx.fillStyle = done ? '#8a97ad' : now ? COLORS.ink : '#b6c0d0';
+    ctx.fillText(`${done ? '✅' : now ? '⭐' : '○'} ${i + 1}. ${q.title}${q.reward ? `  (+¥${q.reward})` : ''}`, x + 34, y + 110 + i * 24);
+  });
+  ctx.font = 'bold 16px system-ui, sans-serif'; ctx.fillStyle = COLORS.accentDark;
+  ctx.fillText(`Achievements  ${state.achievements.size}/${ACHIEVEMENTS.length}`, x + 30, y + 110 + QUESTS.length * 24 + 22);
+  ctx.font = '14.5px system-ui, sans-serif';
+  ACHIEVEMENTS.forEach((a, i) => {
+    const got = state.achievements.has(a.id);
+    ctx.fillStyle = got ? COLORS.ink : '#b6c0d0';
+    const col = i % 2, row = Math.floor(i / 2);
+    ctx.fillText(`${got ? a.icon : '🔒'} ${a.name}`, x + 34 + col * 300, y + 110 + QUESTS.length * 24 + 50 + row * 23);
+  });
+  ctx.fillStyle = '#8a97ad'; ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('Tab / J — close · K save · L load', x + bw / 2, y + bh - 18);
+}
 function drawDialogue(ctx, view, state) {
   const d = state.dialogue;
   const [speaker, line] = d.lines[d.index];
@@ -1125,16 +1184,29 @@ function drawDialogue(ctx, view, state) {
   const x = view.w / 2 - bw / 2;
   const y = view.h - 216;
   panel(ctx, x, y, bw, 118, 'rgba(255,248,234,0.97)');
+  // Big speaker portrait: Daju's orange tabby face, or a citizen medallion.
+  const isDaju = speaker.startsWith('Daju');
+  const npc = state.npcs.find((n) => n.name === speaker);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x + 62, y + 59, 44, 0, TAU); ctx.clip();
+  ctx.fillStyle = isDaju ? '#ffe3c2' : '#e3ecfb'; ctx.fillRect(x + 18, y + 15, 88, 88);
+  ctx.restore();
+  ctx.strokeStyle = COLORS.accent; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.arc(x + 62, y + 59, 44, 0, TAU); ctx.stroke();
+  drawAnimal(ctx, { x: x + 62, y: y + 88, dirX: 1, moving: false, phase: 1, noLabel: true, name: speaker,
+    species: isDaju ? 'cat' : (npc ? npc.species : 'cat'),
+    color: isDaju ? '#f59a3c' : (npc ? npc.color : '#c98d5e'),
+    accent: isDaju ? '#ffffff' : (npc ? npc.accent : '#19b5a6') }, state, isDaju);
   ctx.fillStyle = COLORS.accent;
-  rr(ctx, x + 22, y + 18, ctx.measureText(speaker).width + 90, 30, 15);
+  rr(ctx, x + 122, y + 18, ctx.measureText(speaker).width + 90, 30, 15);
   ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(speaker, x + 38, y + 39);
+  ctx.fillText(speaker, x + 138, y + 39);
   ctx.fillStyle = COLORS.ink;
   ctx.font = '19px system-ui, sans-serif';
-  wrapText(ctx, line, x + 34, y + 78, bw - 68, 25);
+  wrapText(ctx, line, x + 134, y + 78, bw - 168, 25);
   ctx.fillStyle = '#8a97ad';
   ctx.font = '13px system-ui, sans-serif';
   ctx.textAlign = 'right';
@@ -1197,6 +1269,20 @@ export function drawOverlay(ctx, view, state) {
     ctx.font = '15px system-ui, sans-serif';
     ctx.fillStyle = 'rgba(234,241,251,0.9)';
     ctx.fillText('WASD / Arrows move · Shift sprint · F bicycle · E talk · Mouse waypoint + zoom', w / 2, h * 0.72 + 76);
+    // Feature chips: the systems a still frame cannot show, spelled out.
+    const chips = ['🚲 Bicycle', '🚇 Metro', '🎣 Fishing', '🎡 Ferris wheel', '🏅 12 achievements', '☕ Shop economy', '🌸 Secret garden', '📖 Quest journal', '💾 Save / load'];
+    ctx.font = 'bold 14.5px system-ui, sans-serif';
+    let cx = w / 2 - chips.reduce((s, c) => s + ctx.measureText(c).width + 34, 0) / 2;
+    for (const chip of chips) {
+      const cw = ctx.measureText(chip).width + 26;
+      ctx.fillStyle = 'rgba(23,35,59,0.72)';
+      rr(ctx, cx, h - 52, cw, 34, 17); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,201,60,0.55)'; ctx.lineWidth = 1.4;
+      rr(ctx, cx, h - 52, cw, 34, 17); ctx.stroke();
+      ctx.fillStyle = '#fff3d6'; ctx.textAlign = 'center';
+      ctx.fillText(chip, cx + cw / 2, h - 30);
+      cx += cw + 8;
+    }
   } else if (state.screen === 'win') {
     panel(ctx, w / 2 - 330, h * 0.24, 660, 330, 'rgba(255,248,234,0.97)');
     ctx.fillStyle = COLORS.ink;
@@ -1205,8 +1291,12 @@ export function drawOverlay(ctx, view, state) {
     ctx.font = '20px system-ui, sans-serif';
     ctx.fillStyle = '#5a6a84';
     ctx.fillText('Daju signed with his right paw. The coward clause stays unsigned.', w / 2, h * 0.24 + 122);
-    ctx.fillText(`Fish cans ${state.cansTaken}/${state.cans.length} · Landmarks ${state.discovered.size}/${LANDMARKS.length} · Money ¥${state.money}`, w / 2, h * 0.24 + 162);
-    ctx.fillText('“Today, I clocked out alive.” — Daju', w / 2, h * 0.24 + 206);
+    const grade = dayGrade(state).label;
+    ctx.fillText(`Fish cans ${state.cansTaken}/${state.cans.length} · Landmarks ${state.discovered.size}/${LANDMARKS.length} · Achievements ${state.achievements ? state.achievements.size : 0}/${ACHIEVEMENTS.length} · ¥${state.money}`, w / 2, h * 0.24 + 162);
+    ctx.font = 'bold 22px system-ui, sans-serif'; ctx.fillStyle = COLORS.accentDark;
+    ctx.fillText(`Day grade: ${grade}`, w / 2, h * 0.24 + 192);
+    ctx.font = '20px system-ui, sans-serif'; ctx.fillStyle = '#5a6a84';
+    ctx.fillText('“Today, I clocked out alive.” — Daju', w / 2, h * 0.24 + 220);
     ctx.fillStyle = COLORS.accent;
     rr(ctx, w / 2 - 170, h * 0.24 + 238, 340, 56, 28); ctx.fill();
     ctx.fillStyle = '#fff';

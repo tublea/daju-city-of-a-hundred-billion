@@ -110,4 +110,30 @@ export const NPC_DEFS = [
   { name: 'Teacher Lin', species: 'owl', color: '#a98a68', accent: '#19b5a6', x: 3120, y: 2190, home: [3120, 2190], lines: ['Kittens, line up! Field trip to the park.', 'Reading is also independent survival.'] },
 ];
 
+// Achievements: twelve optional goals that reward free-roam exploration
+// beyond the story chain (collecting, discovering, earning, helping).
+export const ACHIEVEMENTS = [
+  { id: 'clockin', icon: '🕘', name: 'Clocked In', desc: 'Finish your first quest' },
+  { id: 'cans10', icon: '🐟', name: 'Fish-Can Fan', desc: 'Collect 10 golden fish cans' },
+  { id: 'cans50', icon: '👑', name: 'Can King', desc: 'Collect all 50 golden fish cans' },
+  { id: 'explore8', icon: '🧭', name: 'City Explorer', desc: 'Discover 8 landmarks' },
+  { id: 'explore16', icon: '🗺', name: 'Jinghai Native', desc: 'Discover all 16 landmarks' },
+  { id: 'rich', icon: '💰', name: 'First Savings', desc: 'Hold ¥500 at once' },
+  { id: 'angler', icon: '🎣', name: 'River Angler', desc: 'Catch a fish at the harbour' },
+  { id: 'metro', icon: '🚇', name: 'Metro Cat', desc: 'Ride the metro' },
+  { id: 'cyclist', icon: '🚲', name: 'Two Wheels', desc: 'Ride your bicycle' },
+  { id: 'shopper', icon: '☕', name: 'Regular Customer', desc: 'Buy something in the city' },
+  { id: 'secret', icon: '🌸', name: 'Secret Garden', desc: 'Find Grandpa’s hidden garden' },
+  { id: 'heir', icon: '🏆', name: 'The Heir', desc: 'Pass trial one and sign' },
+];
+
+// Shops: a tiny economy. Quest rewards, fish cans and fishing earn yuan;
+// cafés, the gym and the cinema sell stamina and speed back.
+export const SHOPS = [
+  { id: 'cafe', x: 1120, y: 1190, item: 'Pawprint latte', price: 20, icon: '☕', stamina: 100, buff: 45 },
+  { id: 'gym', x: 1120, y: 1700, item: 'Protein shake', price: 25, icon: '🥤', stamina: 100, buff: 30 },
+  { id: 'cinema', x: 3120, y: 700, item: 'Starlight popcorn', price: 15, icon: '🍿', stamina: 60, buff: 0 },
+  { id: 'food', x: 2980, y: 1190, item: 'Scallion noodles', price: 30, icon: '🍜', stamina: 100, buff: 60 },
+];
+
 export const CAR_COLORS = ['#e74c3c', '#3498db', '#f39c12', '#2ecc71', '#9b59b6', '#ecf0f1', '#e67e22', '#1abc9c'];

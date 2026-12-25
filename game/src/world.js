@@ -126,6 +126,9 @@ export function buildProps() {
   props.push({ kind: 'harbor', x: 2380, y: 2220 });
   for (let i = 0; i < 10; i++) props.push({ kind: 'stall', x: 2980 + (i % 5) * 66, y: 1265 + Math.floor(i / 5) * 62, hue: rand() });
   for (let i = 0; i < 18; i++) props.push({ kind: 'flower', x: PARK.x + 40 + rand() * (PARK.w - 80), y: PARK.y + 40 + rand() * (PARK.h - 80), hue: rand() });
+  // Grandpa's secret garden: a hidden flower arch in the park's west corner,
+  // unmarked on the minimap — finding it pays out and unlocks an achievement.
+  props.push({ kind: 'garden', x: 1880, y: 2060 });
   return props;
 }
 

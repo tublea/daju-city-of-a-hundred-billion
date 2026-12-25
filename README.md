@@ -29,7 +29,8 @@ starting today.
 - **Cross it your way**: walk, sprint (stamina), or ride Daju's bicycle
   (F to mount/park, bell included). Click to set a waypoint; scroll to zoom.
 - **Living city**: 26 cars that brake for you, 7 sailboats on the river,
-  16 named animal citizens who wander and talk, a day/night clock with
+  16 named animal citizens who wander and talk, 24 ambient pedestrians,
+cars, taxis, buses and trucks in traffic, a day/night clock with
   sunset grading, lit windows, glowing lamps and night fireworks over the
   Ferris wheel, passing rain showers, clouds, birds, drifting leaves and a
   synthesised music loop.
@@ -40,6 +41,21 @@ starting today.
 - **Systems**: bicycle with bell and stamina sprint, click-to-walk waypoint,
   scroll zoom, metro fast-travel (E at the station), harbour fishing mini-game
   (E at the pier), landmark discovery (16), milestone toasts, pause/mute.
+- **Economy**: earn yuan from quest rewards, golden fish cans and harbour
+  fishing; spend it at four shops — Pawprint Café latte, gym protein shake,
+  cinema popcorn, scallion noodles — for stamina refills and timed speed
+  boosts. A junior clerk's budget, simulated honestly.
+- **Achievements**: 12 optional goals (Fish-Can Fan, City Explorer, River
+  Angler, Metro Cat, Secret Garden, The Heir…) tracked in the HUD, plus a
+  graded ending (S/A/B/C day grade) from cans, landmarks, achievements
+  and savings.
+- **Journal & save**: Tab opens Daju's journal (quest log + achievement
+  board); K saves the day to localStorage, L reloads it; quest completion
+  autosaves. District entry toasts name each neighbourhood as you cross it.
+- **Feel**: camera lookahead and quest-complete screen shake, footstep
+  dust, bicycle speed lines, braking traffic, blinking/blushing citizens.
+- **Hidden content**: Grandpa's secret garden — an unmarked flower arch in
+  Riverside Park with a lucky ¥88 — rewards players who wander off-route.
 - **Collectibles**: 50 golden fish cans hidden along the streets, rooftops
   routes and riverbanks.
 
@@ -53,6 +69,8 @@ starting today.
 | E | Talk / advance dialogue / fish at harbour / ride metro |
 | Mouse click | Set waypoint (or talk to a nearby citizen) |
 | Mouse wheel | Zoom |
+| Tab / J | Quest journal + achievements |
+| K / L | Save / load the day |
 | M | Mute |
 | P / Esc | Pause |
 
@@ -65,6 +83,8 @@ starting today.
 - `game/src/story.js` — quest chain, NPC cast and dialogue.
 - `game/src/render.js` — 2.5D oblique-projection renderer (extruded buildings, long shadows, depth haze), HUD, minimap, overlays.
 - `game/src/audio.js` — WebAudio-synthesised music and sound effects.
+- `game/src/systems.js` — meta-systems: district lookup, day grade,
+  save/load; achievements and shops are data in `story.js`.
 - `game/src/main.js` — game loop, input, simulation, screenshot staging
   (`?shot=city|quest|bike|night`).
 - `main.ts` + `vendor/makefun-game.ts` — make.fun entry program: copies

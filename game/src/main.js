@@ -11,9 +11,10 @@
 
 import { WORLD, ROADS_X, ROADS_Y, PLAYER, clamp, dist, mulberry32 } from './config.js';
 import { buildCity, buildTrees, buildProps, buildCollectibles, isWalkable, LANDMARKS } from './world.js';
-import { QUESTS, NPC_DEFS, CAR_COLORS } from './story.js';
+import { QUESTS, NPC_DEFS, CAR_COLORS, ACHIEVEMENTS, SHOPS } from './story.js';
 import { drawWorld, drawHud, drawOverlay } from './render.js';
 import { sfx, toggleMute, unlockAudio } from './audio.js';
+import { districtAt, saveGame, loadGame } from './systems.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -49,10 +50,17 @@ const state = {
   cars: buildTraffic(),
   boats: buildBoats(),
   fishCooldown: 0,
+  achievements: new Set(),
+  buffUntil: 0,
+  secretFound: false,
   metroFlip: false,
   zoom: 0.92,
   camX: 0, camY: 0,
   muted: false,
+  journal: false,
+  district: 'Old Town',
+  shake: 0,
+  pedestrians: buildPedestrians(),
 };
 
 function buildTraffic() {
@@ -68,6 +76,7 @@ function buildTraffic() {
       horizontal, lane, dir,
       pos: rand() * (horizontal ? WORLD.width : WORLD.height),
       speed: 150 + rand() * 130,
+      kind: ['car', 'car', 'taxi', 'bus', 'truck'][Math.floor(rand() * 5)],
       color: CAR_COLORS[Math.floor(rand() * CAR_COLORS.length)],
       x: 0, y: 0, angle: 0,
     });
@@ -75,6 +84,26 @@ function buildTraffic() {
   return cars;
 }
 
+// Ambient citizens: 24 unnamed animal pedestrians who walk the pavements,
+// so every street feels lived-in even away from the named cast.
+function buildPedestrians() {
+  const rand = mulberry32(555);
+  const species = ['cat', 'dog', 'rabbit', 'owl', 'panda'];
+  const furs = ['#f2c894', '#b08968', '#f2f2f2', '#8a9bb5', '#d8c8f0', '#7ab8d9', '#c98d5e'];
+  const outfits = ['#ff6b9d', '#19b5a6', '#ffc93c', '#4dabf7', '#69db7c', '#b197fc', '#ffa94d'];
+  return Array.from({ length: 24 }, (_, i) => {
+    const x = 120 + rand() * (WORLD.width - 240);
+    const y = ROADS_Y[Math.floor(rand() * ROADS_Y.length)] + (rand() < 0.5 ? -86 : 86);
+    return {
+      name: '', noLabel: true, species: species[i % species.length],
+      color: furs[Math.floor(rand() * furs.length)],
+      accent: outfits[Math.floor(rand() * outfits.length)],
+      x, y, home: [x, y], dirX: rand() < 0.5 ? -1 : 1, moving: true,
+      phase: rand() * 6, targetX: x + (rand() - 0.5) * 700, targetY: y,
+      wait: rand() * 2, lineIndex: 0, pedestrian: true,
+    };
+  });
+}
 function buildBoats() {
   const rand = mulberry32(2027);
   return Array.from({ length: 7 }, (_, i) => ({
@@ -111,6 +140,9 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'm') { state.muted = toggleMute(); toast(state.muted ? '🔇 Sound off' : '🔊 Sound on'); return; }
+  if (k === 'tab' || k === 'j') { e.preventDefault(); state.journal = !state.journal; return; }
+  if (k === 'k') { toast(saveGame(state) ? '💾 Day saved. Press L to reload it.' : '💾 Save unavailable here.'); return; }
+  if (k === 'l') { toast(loadGame(state) ? '💾 Saved day loaded.' : '💾 No save yet — press K to save.'); return; }
   if (state.screen !== 'play') return;
   if (k === 'e') interact();
   if (k === 'f') toggleBike();
@@ -143,6 +175,14 @@ function startGame() {
   toast('☀ 8:12 — clock in at Jinghai Tower. Bike is by your door (F).');
 }
 
+function unlock(id) {
+  if (state.achievements.has(id)) return;
+  state.achievements.add(id);
+  const a = ACHIEVEMENTS.find((x) => x.id === id);
+  if (a) toast(`🏅 Achievement: ${a.icon} ${a.name} — ${a.desc} (${state.achievements.size}/${ACHIEVEMENTS.length})`, 4.6);
+  sfx.quest();
+  burst(state.player.x, state.player.y - 52, '#ffc93c', 22, 'text', '🏅');
+}
 function toast(text, seconds = 4.2) {
   state.toast = { text, until: state.time + seconds };
 }
@@ -178,6 +218,8 @@ function interact() {
   if (dist(state.player.x, state.player.y, 1430, 1980) < 150) return rideMetro();
   const q = QUESTS[state.questIndex];
   if (q && dist(state.player.x, state.player.y, q.x, q.y) < 110) return completeQuest();
+  const shop = SHOPS.find((s) => dist(state.player.x, state.player.y, s.x, s.y) < 130);
+  if (shop) return buyFrom(shop);
   toast('Nothing here. Follow the golden route ⭐');
   sfx.error();
 }
@@ -191,7 +233,7 @@ function fishHarbor() {
   if (catchFish) {
     const value = 8 + Math.floor(Math.random() * 18);
     state.money += value;
-    toast(`🎣 Caught a river fish! Sold for ¥${value}`);
+    toast(`🎣 Caught a river fish! Sold for ¥${value}`); unlock('angler');
     burst(state.player.x, state.player.y - 40, '#ffc93c', 16, 'text', '🐟');
   } else toast('🎣 Nothing bit… the river keeps its secrets.');
 }
@@ -201,7 +243,17 @@ function rideMetro() {
   state.player.x = dest.x; state.player.y = dest.y; state.player.waypoint = null;
   sfx.bell();
   burst(dest.x, dest.y - 30, '#69db7c', 22, 'spark');
-  toast(`🚇 Metro fast-travel → ${dest.name}`);
+  toast(`🚇 Metro fast-travel → ${dest.name}`); unlock('metro');
+}
+function buyFrom(shop) {
+  if (state.money < shop.price) { toast(`${shop.icon} ${shop.item} costs ¥${shop.price} — earn more first!`); sfx.error(); return; }
+  state.money -= shop.price;
+  state.stamina = Math.min(100, state.stamina + shop.stamina);
+  if (shop.buff) state.buffUntil = state.time + shop.buff;
+  sfx.pickup();
+  burst(state.player.x, state.player.y - 40, '#69db7c', 16, 'text', shop.icon);
+  toast(`${shop.icon} Bought ${shop.item} (-¥${shop.price})${shop.buff ? ' — speed boost!' : ' — stamina restored!'}`);
+  unlock('shopper');
 }
 function talkTo(npc) {
   sfx.talk();
@@ -235,7 +287,7 @@ function toggleBike() {
     p.riding = true;
     p.waypoint = null;
     sfx.bell();
-    toast('🚲 Riding! Shift to pedal hard, F to park.');
+    toast('🚲 Riding! Shift to pedal hard, F to park.'); unlock('cyclist');
     burst(p.x, p.y - 20, '#69db7c', 10, 'spark');
   } else {
     toast('🚲 Your bike is not here — check the minimap route home.');
@@ -250,9 +302,12 @@ function completeQuest() {
     onDone: () => {
       state.money += q.reward;
       state.questIndex += 1;
+      unlock('clockin'); state.shake = 7; saveGame(state);
+      if (state.money >= 500) unlock('rich');
       sfx.quest();
       burst(state.player.x, state.player.y - 40, '#ffc93c', 26, 'text', '✦');
       if (state.questIndex >= QUESTS.length) {
+        unlock('heir');
         state.screen = 'win';
       } else {
         toast(`✅ Quest complete${q.reward ? ` +¥${q.reward}` : ''} — next: ${QUESTS[state.questIndex].title}`);
@@ -286,7 +341,7 @@ function updatePlayer(dt) {
   const len = Math.hypot(ax, ay);
   p.moving = len > 0.01 && !state.dialogue;
   const sprinting = (keys.has('shift')) && state.stamina > 1;
-  let speed = p.riding ? PLAYER.bikeSpeed : sprinting ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
+  let speed = (p.riding ? PLAYER.bikeSpeed : sprinting ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (state.time < state.buffUntil ? 1.22 : 1);
   if (sprinting && p.moving) state.stamina = clamp(state.stamina - dt * (p.riding ? 7 : 17), 0, 100);
   else state.stamina = clamp(state.stamina + dt * 11, 0, 100);
   if (state.raining && !p.riding) speed *= 0.92;
@@ -296,6 +351,12 @@ function updatePlayer(dt) {
     if (Math.abs(nx) > 0.08) p.dirX = nx;
     p.dirY = ny;
     moveActor(p, nx * speed * dt, ny * speed * dt, PLAYER.radius);
+    if (!p.riding && Math.random() < dt * 5) {
+      state.particles.push({
+        x: p.x - p.dirX * 8, y: p.y + 16, vx: -p.dirX * 14, vy: -8,
+        life: 0.4, rot: 0, color: 'rgba(220,215,200,0.7)', kind: 'spark', size: 2.4,
+      });
+    }
     if (p.riding && Math.random() < dt * 7) {
       state.particles.push({
         x: p.x - p.dirX * 24, y: p.y + 14, vx: -p.dirX * 30, vy: -16,
@@ -314,6 +375,8 @@ function updatePlayer(dt) {
       sfx.pickup();
       burst(c.x, c.y - 10, '#ffc93c', 14, 'spark');
       toast(`🐟 Golden fish can ${state.cansTaken}/${state.cans.length} (+¥5)${[10,25,50].includes(state.cansTaken) ? ' 🏅 Milestone!' : ''}`, 2.4);
+      if (state.cansTaken >= 10) unlock('cans10');
+      if (state.cansTaken >= 50) unlock('cans50');
     }
   }
   // Landmark discovery.
@@ -322,16 +385,31 @@ function updatePlayer(dt) {
       state.discovered.add(lm.id);
       toast(`${lm.icon} Discovered: ${lm.name} (${state.discovered.size}/${LANDMARKS.length})`, 3.2);
       burst(p.x, p.y - 46, '#69db7c', 12, 'text', '✦');
+      if (state.discovered.size >= 8) unlock('explore8');
+      if (state.discovered.size >= LANDMARKS.length) unlock('explore16');
     }
   }
   // Quest arrival prompt (dialogue starts with E, or automatically when close).
+  const here = districtAt(p.x, p.y);
+  if (here !== state.district) {
+    state.district = here;
+    toast(`📍 ${here}`, 2.6);
+  }
+  if (!state.secretFound && dist(p.x, p.y, 1880, 2060) < 80) {
+    state.secretFound = true;
+    state.money += 88;
+    toast('🌸 Grandpa’s secret garden! A lucky ¥88 under the flower arch.', 4.6);
+    burst(p.x, p.y - 40, '#ff8fab', 26, 'text', '🌸');
+    unlock('secret');
+  }
+  if (state.money >= 500) unlock('rich');
   const q = QUESTS[state.questIndex];
   if (q && !state.dialogue && dist(p.x, p.y, q.x, q.y) < 72) completeQuest();
 }
 
 function updateNpcs(dt) {
   const rand = Math.random;
-  for (const npc of state.npcs) {
+  for (const npc of [...state.npcs, ...state.pedestrians]) {
     if (state.dialogue && dist(npc.x, npc.y, state.player.x, state.player.y) < 120) {
       npc.moving = false;
       continue;
@@ -437,25 +515,25 @@ function stageShot(name) {
     state.screen = 'title';
     p.x = 1750; p.y = 1050; state.hour = 10.4; state.zoom = 0.62;
     state.questIndex = 1; state.cansTaken = 12; state.money = 260;
-    state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'library', 'plaza']);
+    state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'library', 'plaza']); state.achievements = new Set(['clockin','cyclist','cans10']);
   } else if (name === 'quest') {
     state.screen = 'play';
-    p.x = 620; p.y = 1305; p.dirX = 1; state.hour = 9.1; state.zoom = 0.98;
+    p.x = 620; p.y = 1305; p.dirX = 1; state.hour = 9.1; state.zoom = 1.12;
     state.questIndex = 2; state.cansTaken = 17; state.money = 315;
-    state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'market']);
+    state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'market']); state.achievements = new Set(['clockin','cyclist','cans10','shopper']);
     state.dialogue = { lines: QUESTS[2].dialogue, index: 0, onDone: null };
   } else if (name === 'bike') {
     state.screen = 'play';
     p.x = 2540; p.y = 1387; p.riding = true; p.moving = true; p.dirX = 1;
-    state.hour = 18.35; state.zoom = 0.82;
+    state.hour = 18.35; state.zoom = 0.95;
     state.questIndex = 3; state.cansTaken = 26; state.money = 430;
-    state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'market', 'bridge']);
+    state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'market', 'bridge']); state.achievements = new Set(['clockin','cyclist','cans10','shopper','metro']);
     toast('🚲 Crossing the Rainbow Bridge — East Food Street ahead!', 999);
   } else if (name === 'night') {
     state.screen = 'play';
-    p.x = 3060; p.y = 1310; state.hour = 20.7; state.zoom = 0.9;
+    p.x = 3060; p.y = 1310; state.hour = 20.7; state.zoom = 1.02;
     state.questIndex = 7; state.cansTaken = 38; state.money = 640;
-    state.discovered = new Set(['home','bus','tower','cafe','market','bridge','food','park','library','gym','cinema','ferris']);
+    state.discovered = new Set(['home','bus','tower','cafe','market','bridge','food','park','library','gym','cinema','ferris']); state.achievements = new Set(['clockin','cyclist','cans10','shopper','metro','explore8','rich','secret']);
     state.dialogue = { lines: [['Chef Bao','Night market is glowing, billionaire! Noodles first.'],['Daju','One bowl. Then I sign my future.']], index: 0, onDone: null };
     for (let i = 0; i < 5; i++) burst(2900 + i * 110, 980 + (i % 2) * 70, ['#ff6b9d','#ffc93c','#69db7c','#4dabf7','#b197fc'][i], 26, 'spark');
   }
@@ -485,8 +563,12 @@ function frame(now) {
   // Camera: smooth follow, clamped to the world, wider on the title.
   const targetZoom = state.screen === 'title' ? Math.min(state.zoom, 0.78) : state.zoom;
   view.zoom += (targetZoom - view.zoom) * Math.min(1, dt * 5);
-  const focusX = state.screen === 'title' ? state.player.x + Math.sin(state.time * 0.11) * 130 : state.player.x;
-  const focusY = state.screen === 'title' ? state.player.y - 60 + Math.cos(state.time * 0.09) * 60 : state.player.y - 30;
+  state.shake = Math.max(0, state.shake - dt * 26);
+  const shakeX = (Math.random() - 0.5) * state.shake;
+  const shakeY = (Math.random() - 0.5) * state.shake;
+  const focusX = (state.screen === 'title' ? state.player.x + Math.sin(state.time * 0.11) * 130
+    : state.player.x + state.player.dirX * 46) + shakeX;
+  const focusY = (state.screen === 'title' ? state.player.y - 60 + Math.cos(state.time * 0.09) * 60 : state.player.y - 30) + shakeY;
   const vw = view.w / view.zoom;
   const vh = view.h / view.zoom;
   const wantX = clamp(focusX - vw / 2, -40, Math.max(-40, WORLD.width - vw + 40));
