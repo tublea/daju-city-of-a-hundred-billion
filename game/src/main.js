@@ -47,6 +47,9 @@ const state = {
     targetX: d.home[0], targetY: d.home[1], wait: i * 1.3, lineIndex: 0,
   })),
   cars: buildTraffic(),
+  boats: buildBoats(),
+  fishCooldown: 0,
+  metroFlip: false,
   zoom: 0.92,
   camX: 0, camY: 0,
   muted: false,
@@ -70,6 +73,15 @@ function buildTraffic() {
     });
   }
   return cars;
+}
+
+function buildBoats() {
+  const rand = mulberry32(2027);
+  return Array.from({ length: 7 }, (_, i) => ({
+    y: rand() * WORLD.height, dir: i % 2 ? 1 : -1,
+    speed: 42 + rand() * 38, color: CAR_COLORS[i % CAR_COLORS.length],
+    x: WORLD.river.x + 42 + (i % 3) * 52,
+  }));
 }
 
 // ---------------------------------------------------------------- input --
@@ -162,12 +174,35 @@ function interact() {
   if (state.dialogue) return advanceDialogue();
   const npc = nearestNpc(96);
   if (npc) return talkTo(npc);
+  if (dist(state.player.x, state.player.y, 2380, 2220) < 150) return fishHarbor();
+  if (dist(state.player.x, state.player.y, 1430, 1980) < 150) return rideMetro();
   const q = QUESTS[state.questIndex];
   if (q && dist(state.player.x, state.player.y, q.x, q.y) < 110) return completeQuest();
   toast('Nothing here. Follow the golden route ⭐');
   sfx.error();
 }
 
+function fishHarbor() {
+  if (state.time < state.fishCooldown) return toast('🎣 The fish are shy. Wait a moment…');
+  state.fishCooldown = state.time + 6;
+  const catchFish = Math.random() < 0.72;
+  sfx.splash();
+  burst(2470, 2220, '#7fd4ff', 18, 'spark');
+  if (catchFish) {
+    const value = 8 + Math.floor(Math.random() * 18);
+    state.money += value;
+    toast(`🎣 Caught a river fish! Sold for ¥${value}`);
+    burst(state.player.x, state.player.y - 40, '#ffc93c', 16, 'text', '🐟');
+  } else toast('🎣 Nothing bit… the river keeps its secrets.');
+}
+function rideMetro() {
+  state.metroFlip = !state.metroFlip;
+  const dest = state.metroFlip ? { x: 1620, y: 820, name: 'Jinghai Tower' } : { x: 560, y: 2210, name: "Daju's Rental" };
+  state.player.x = dest.x; state.player.y = dest.y; state.player.waypoint = null;
+  sfx.bell();
+  burst(dest.x, dest.y - 30, '#69db7c', 22, 'spark');
+  toast(`🚇 Metro fast-travel → ${dest.name}`);
+}
 function talkTo(npc) {
   sfx.talk();
   state.dialogue = {
@@ -278,14 +313,14 @@ function updatePlayer(dt) {
       state.money += 5;
       sfx.pickup();
       burst(c.x, c.y - 10, '#ffc93c', 14, 'spark');
-      toast(`🐟 Golden fish can ${state.cansTaken}/30 (+¥5)`, 2.4);
+      toast(`🐟 Golden fish can ${state.cansTaken}/${state.cans.length} (+¥5)${[10,25,50].includes(state.cansTaken) ? ' 🏅 Milestone!' : ''}`, 2.4);
     }
   }
   // Landmark discovery.
   for (const lm of LANDMARKS) {
     if (!state.discovered.has(lm.id) && dist(p.x, p.y, lm.x, lm.y) < 190) {
       state.discovered.add(lm.id);
-      toast(`${lm.icon} Discovered: ${lm.name} (${state.discovered.size}/10)`, 3.2);
+      toast(`${lm.icon} Discovered: ${lm.name} (${state.discovered.size}/${LANDMARKS.length})`, 3.2);
       burst(p.x, p.y - 46, '#69db7c', 12, 'text', '✦');
     }
   }
@@ -350,7 +385,20 @@ function updateTraffic(dt) {
   }
 }
 
+function updateBoats(dt) {
+  for (const b of state.boats) {
+    b.y += b.dir * b.speed * dt;
+    if (b.y > WORLD.height + 80) b.y = -80;
+    if (b.y < -80) b.y = WORLD.height + 80;
+  }
+}
 function updateAmbient(dt) {
+  updateBoats(dt);
+  // Night fireworks over the Ferris wheel.
+  if ((state.hour > 19.4 || state.hour < 5) && Math.random() < dt * 0.55) {
+    burst(2280 + (Math.random() - 0.5) * 420, 1900 + Math.random() * 160,
+      ['#ff6b9d', '#ffc93c', '#69db7c', '#4dabf7'][Math.floor(Math.random() * 4)], 30, 'spark');
+  }
   state.hour = (state.hour + dt * (1 / 150)) % 24; // a full day in ~60 minutes
   state.rainTimer -= dt;
   if (state.rainTimer <= 0) {
@@ -387,28 +435,29 @@ function stageShot(name) {
   const p = state.player;
   if (name === 'city') {
     state.screen = 'title';
-    p.x = 1620; p.y = 980; state.hour = 10.4; state.zoom = 0.78;
-    state.questIndex = 1; state.cansTaken = 6; state.money = 180;
-    state.discovered = new Set(['home', 'bus', 'tower', 'cafe']);
+    p.x = 1750; p.y = 1050; state.hour = 10.4; state.zoom = 0.62;
+    state.questIndex = 1; state.cansTaken = 12; state.money = 260;
+    state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'library', 'plaza']);
   } else if (name === 'quest') {
     state.screen = 'play';
     p.x = 620; p.y = 1305; p.dirX = 1; state.hour = 9.1; state.zoom = 0.98;
-    state.questIndex = 2; state.cansTaken = 9; state.money = 215;
+    state.questIndex = 2; state.cansTaken = 17; state.money = 315;
     state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'market']);
     state.dialogue = { lines: QUESTS[2].dialogue, index: 0, onDone: null };
   } else if (name === 'bike') {
     state.screen = 'play';
     p.x = 2540; p.y = 1387; p.riding = true; p.moving = true; p.dirX = 1;
-    state.hour = 16.7; state.zoom = 0.9;
-    state.questIndex = 3; state.cansTaken = 14; state.money = 290;
+    state.hour = 18.35; state.zoom = 0.82;
+    state.questIndex = 3; state.cansTaken = 26; state.money = 430;
     state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'market', 'bridge']);
     toast('🚲 Crossing the Rainbow Bridge — East Food Street ahead!', 999);
   } else if (name === 'night') {
     state.screen = 'play';
-    p.x = 1960; p.y = 2220; state.hour = 20.6; state.zoom = 0.92;
-    state.questIndex = 4; state.cansTaken = 19; state.money = 360;
-    state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'market', 'bridge', 'food', 'park']);
-    state.dialogue = { lines: QUESTS[4].dialogue, index: 0, onDone: null };
+    p.x = 3060; p.y = 1310; state.hour = 20.7; state.zoom = 0.9;
+    state.questIndex = 7; state.cansTaken = 38; state.money = 640;
+    state.discovered = new Set(['home','bus','tower','cafe','market','bridge','food','park','library','gym','cinema','ferris']);
+    state.dialogue = { lines: [['Chef Bao','Night market is glowing, billionaire! Noodles first.'],['Daju','One bowl. Then I sign my future.']], index: 0, onDone: null };
+    for (let i = 0; i < 5; i++) burst(2900 + i * 110, 980 + (i % 2) * 70, ['#ff6b9d','#ffc93c','#69db7c','#4dabf7','#b197fc'][i], 26, 'spark');
   }
   // Settle traffic/NPCs into the staged frame.
   for (let i = 0; i < 90; i++) { updateTraffic(1 / 30); updateNpcs(1 / 30); }

@@ -20,19 +20,28 @@ starting today.
 - **Jinghai City**, 3600×2600, four districts: Old Town, Office Core,
   Riverside and the East Bank, split by a river crossed at five road bridges
   (the middle one is the Rainbow Bridge).
-- **10 named landmarks**: Daju's rental, bus stop, Jinghai Tower (18 floors,
+- **16 named landmarks**: Daju's rental, bus stop, Jinghai Tower (18 floors,
   helipad), Pawprint Café, Morning Market, Riverside Park, Rainbow Bridge,
-  East Food Street, Kitten School and Grandpa's Bank — with minimap icons,
-  discovery toasts and street signs.
+  East Food Street, Kitten School, Grandpa's Bank, Jinghai Library,
+  Paw Power Gym, Starlight Cinema, Metro Station, Riverside Harbor and
+  Grandpa's Ferris Wheel — with minimap icons, discovery toasts, bilingual
+  street signs and neon signs after dark.
 - **Cross it your way**: walk, sprint (stamina), or ride Daju's bicycle
   (F to mount/park, bell included). Click to set a waypoint; scroll to zoom.
-- **Living city**: traffic that brakes for you, 8 named animal citizens who
-  wander and talk, a day/night clock with lit windows and glowing lamps,
-  passing rain showers, drifting leaves and a synthesised music loop.
-- **Story**: a six-quest chain with dialogue, a golden street-route guide
+- **Living city**: 26 cars that brake for you, 7 sailboats on the river,
+  16 named animal citizens who wander and talk, a day/night clock with
+  sunset grading, lit windows, glowing lamps and night fireworks over the
+  Ferris wheel, passing rain showers, clouds, birds, drifting leaves and a
+  synthesised music loop.
+- **Story**: a nine-quest chain with dialogue, a golden street-route guide
   and rewards — clock in, hear the news, buy fish, deliver across the river,
-  help Granny Turtle, and sign at the bank with the right paw.
-- **Collectibles**: 30 golden fish cans hidden along the streets.
+  help Granny Turtle, study Grandpa's ledger, train at the gym, ride the
+  Ferris wheel at dusk, and sign at the bank with the right paw.
+- **Systems**: bicycle with bell and stamina sprint, click-to-walk waypoint,
+  scroll zoom, metro fast-travel (E at the station), harbour fishing mini-game
+  (E at the pier), landmark discovery (16), milestone toasts, pause/mute.
+- **Collectibles**: 50 golden fish cans hidden along the streets, rooftops
+  routes and riverbanks.
 
 ## Controls
 
@@ -41,7 +50,7 @@ starting today.
 | WASD / Arrow keys | Move |
 | Shift | Sprint / pedal hard |
 | F | Mount or park the bicycle |
-| E | Talk / advance dialogue |
+| E | Talk / advance dialogue / fish at harbour / ride metro |
 | Mouse click | Set waypoint (or talk to a nearby citizen) |
 | Mouse wheel | Zoom |
 | M | Mute |

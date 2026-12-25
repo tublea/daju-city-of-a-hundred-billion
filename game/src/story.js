@@ -53,6 +53,33 @@ export const QUESTS = [
     ],
   },
   {
+    id: 'library', title: 'Study the trials at Jinghai Library',
+    hint: 'Trial one is brains too: read Grandpa’s old ledger in Old Town.',
+    x: 620, y: 700, reward: 40,
+    dialogue: [
+      ['Librarian Su', 'Your grandfather’s ledger: “A city is people, not buildings.”'],
+      ['Daju', 'He wrote that… before the hundred billion?'],
+    ],
+  },
+  {
+    id: 'gym', title: 'Train at Paw Power Gym',
+    hint: 'Independent survival needs stamina. Coach Hu is waiting.',
+    x: 1120, y: 1680, reward: 40,
+    dialogue: [
+      ['Coach Hu', 'Ten push-ups, clerk! Billionaires carry their own bags.'],
+      ['Daju (inner voice)', 'I carry a canvas bag every day. This counts, right?'],
+    ],
+  },
+  {
+    id: 'ferris', title: 'Ride Grandpa’s Ferris Wheel at dusk',
+    hint: 'See the whole city he left you — park, river, food street lights.',
+    x: 2280, y: 2180, reward: 60,
+    dialogue: [
+      ['Operator Lan', 'Top cabin, Daju. Your grandpa built this wheel for the city.'],
+      ['Daju', 'From up here… Jinghai looks worth protecting.'],
+    ],
+  },
+  {
     id: 'sign', title: 'Sign at Grandpa’s Bank — right paw!',
     hint: 'Final stop of the day. No coward clause. Take the hundred billion.',
     x: 2150, y: 720, reward: 100,
@@ -72,6 +99,14 @@ export const NPC_DEFS = [
   { name: 'Old Chen', species: 'dog', color: '#b08968', accent: '#3d4451', x: 900, y: 1430, home: [900, 1430], lines: ['Bus is late again. One hour, every day.', 'Heard the news, kid? Stay grounded.'] },
   { name: 'Xiaoyu', species: 'rabbit', color: '#f2f2f2', accent: '#ffc93c', x: 1700, y: 1120, home: [1700, 1120], lines: ['The plaza fountain makes rainbows at noon!', 'I collect golden fish cans too. Race you!'] },
   { name: 'Captain Hu', species: 'cat', color: '#5d6d7e', accent: '#22304a', x: 2565, y: 1300, home: [2565, 1300], lines: ['Bridge is clear. Mind the traffic.', 'East bank sunsets are the best in Jinghai.'] },
+  { name: 'Librarian Su', species: 'cat', color: '#d8c8f0', accent: '#5d4a8c', x: 620, y: 720, home: [620, 720], lines: ['Shh… but congratulations, Daju.', 'Grandpa’s ledger is in the local-history shelf.'] },
+  { name: 'Coach Hu', species: 'dog', color: '#8a5a3c', accent: '#19b5a6', x: 1120, y: 1700, home: [1120, 1700], lines: ['Stamina is wealth you carry!', 'Sprint with Shift. Feel the burn!'] },
+  { name: 'Projectionist Ye', species: 'owl', color: '#6b5a8c', accent: '#ff6b9d', x: 3120, y: 700, home: [3120, 700], lines: ['Tonight: “The Cat Who Signed”. A classic.', 'Your grandpa funded this cinema’s first projector.'] },
+  { name: 'Fisher Bo', species: 'cat', color: '#7ab8d9', accent: '#2b6cb0', x: 2380, y: 2260, home: [2380, 2260], lines: ['Press E by the harbor and fish with me!', 'River fish taste like freedom.'] },
+  { name: 'Operator Lan', species: 'rabbit', color: '#ffd6e8', accent: '#e07b12', x: 2280, y: 2200, home: [2280, 2200], lines: ['Ferris wheel at dusk is pure magic.', 'Grandpa said a city needs a wheel to dream on.'] },
+  { name: 'Driver Ma', species: 'dog', color: '#5d7a8c', accent: '#22304a', x: 1430, y: 2020, home: [1430, 2020], lines: ['Metro beats the one-hour bus, kid.', 'Press E at the station to fast-travel!'] },
+  { name: 'Baker Tao', species: 'panda', color: '#fff3e0', accent: '#c47b4a', x: 2980, y: 1330, home: [2980, 1330], lines: ['Night-market buns, hot and cheap!', 'Billionaire or not, breakfast matters.'] },
+  { name: 'Musician Qi', species: 'cat', color: '#3d4451', accent: '#ffc93c', x: 1710, y: 1180, home: [1710, 1180], lines: ['♪ A clerk, a bike, a hundred billion… ♪', 'I am writing your theme song, Daju.'] },
   { name: 'Teacher Lin', species: 'owl', color: '#a98a68', accent: '#19b5a6', x: 3120, y: 2190, home: [3120, 2190], lines: ['Kittens, line up! Field trip to the park.', 'Reading is also independent survival.'] },
 ];
 

@@ -36,6 +36,7 @@ export function drawWorld(ctx, view, state) {
   drawGround(ctx, view, state);
   drawRoads(ctx, view);
   drawRiver(ctx, view, state);
+  drawBoats(ctx, view, state);
   drawParkAndPlaza(ctx, state);
   drawRoute(ctx, state);
   drawCollectibles(ctx, state);
@@ -50,6 +51,14 @@ export function drawWorld(ctx, view, state) {
     ctx.fillRect(0, 0, w, h);
     drawLampGlow(ctx, view, state, dark);
   }
+  const sunset = Math.max(0, 1 - Math.abs(state.hour - 18.4) / 1.5);
+  if (sunset > 0.03) {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, `rgba(255,140,66,${0.30 * sunset})`);
+    g.addColorStop(1, `rgba(190,60,120,${0.20 * sunset})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }
+  drawClouds(ctx, view, state);
   if (state.raining) drawRain(ctx, view, state);
 }
 
@@ -142,6 +151,23 @@ function drawRiver(ctx, view, state) {
   }
 }
 
+function drawBoats(ctx, view, state) {
+  for (const b of state.boats || []) {
+    if (!visible(view, b.x, b.y, 160)) continue;
+    ctx.save(); ctx.translate(b.x, b.y); if (b.dir < 0) ctx.scale(1, -1);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.moveTo(-16, 34); ctx.lineTo(0, 62); ctx.lineTo(16, 34); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = b.color;
+    ctx.beginPath(); ctx.moveTo(-20, -30); ctx.lineTo(20, -30); ctx.lineTo(13, 30); ctx.lineTo(-13, 30); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff8ea'; rr(ctx, -12, -18, 24, 26, 4); ctx.fill();
+    ctx.fillStyle = '#22304a'; rr(ctx, -8, -13, 16, 10, 2); ctx.fill();
+    ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, -52); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath(); ctx.moveTo(0, -52); ctx.lineTo(22, -24); ctx.lineTo(0, -24); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
 function drawParkAndPlaza(ctx, state) {
   ctx.fillStyle = COLORS.park;
   rr(ctx, PARK.x, PARK.y, PARK.w, PARK.h, 36); ctx.fill();
@@ -270,6 +296,42 @@ function drawProps(ctx, view, state) {
       ctx.fillStyle = '#fff'; ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('BUS · 公交站', p.x, p.y - 41);
       ctx.fillStyle = '#9a6a44'; rr(ctx, p.x - 40, p.y - 8, 80, 10, 3); ctx.fill();
+    } else if (p.kind === 'flower') {
+      const cols = ['#ff6b9d', '#ffc93c', '#b197fc', '#ff8787'];
+      ctx.fillStyle = cols[Math.floor(p.hue * 4)];
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(p.x + Math.cos(i * 1.26) * 6, p.y + Math.sin(i * 1.26) * 6, 4.5, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.6, 0, TAU); ctx.fill();
+    } else if (p.kind === 'metro') {
+      ctx.fillStyle = '#22304a'; rr(ctx, p.x - 74, p.y - 30, 148, 62, 12); ctx.fill();
+      ctx.fillStyle = '#19b5a6'; rr(ctx, p.x - 74, p.y - 30, 148, 20, 10); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 16px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🚇 METRO 地铁站', p.x, p.y - 15);
+      ctx.fillStyle = '#ffd97a'; rr(ctx, p.x - 52, p.y + 2, 104, 22, 6); ctx.fill();
+      ctx.fillStyle = '#22304a'; ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.fillText('E — fast travel', p.x, p.y + 17);
+    } else if (p.kind === 'harbor') {
+      ctx.fillStyle = '#9a6a44'; rr(ctx, p.x - 70, p.y - 14, 170, 30, 6); ctx.fill();
+      ctx.strokeStyle = '#7d5433'; ctx.lineWidth = 3;
+      for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(p.x - 58 + i * 30, p.y - 14); ctx.lineTo(p.x - 58 + i * 30, p.y + 16); ctx.stroke(); }
+      ctx.fillStyle = '#2b6cb0'; rr(ctx, p.x - 62, p.y - 52, 124, 28, 8); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('⛵ 码头 · E 钓鱼', p.x, p.y - 33);
+    } else if (p.kind === 'ferris') {
+      const Rr = 118, cy = p.y - 128, a0 = state.time * 0.12;
+      ctx.strokeStyle = '#5d6d7e'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x - 62, p.y + 16); ctx.lineTo(p.x, cy); ctx.lineTo(p.x + 62, p.y + 16); ctx.stroke();
+      ctx.strokeStyle = darkness(state.hour) > 0.2 ? '#ffd97a' : '#e07b12'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(p.x, cy, Rr, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 3.4;
+      for (let i = 0; i < 8; i++) {
+        const a = a0 + i * TAU / 8, gx = p.x + Math.cos(a) * Rr, gy = cy + Math.sin(a) * Rr;
+        ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.lineTo(gx, gy); ctx.stroke();
+        ctx.fillStyle = ['#ff6b9d','#ffc93c','#69db7c','#4dabf7'][i % 4];
+        rr(ctx, gx - 17, gy - 4, 34, 28, 9); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'; rr(ctx, gx - 11, gy + 2, 22, 11, 4); ctx.fill();
+      }
+      ctx.fillStyle = '#fff8ea'; ctx.beginPath(); ctx.arc(p.x, cy, 15, 0, TAU); ctx.fill();
+      ctx.font = '17px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🎡', p.x, cy + 6);
     } else if (p.kind === 'statue') {
       ctx.fillStyle = '#a8b2bd'; rr(ctx, p.x - 30, p.y - 8, 60, 26, 4); ctx.fill();
       ctx.fillStyle = '#c3ccd6';
@@ -345,7 +407,7 @@ function drawBuilding(ctx, b, state) {
   ctx.fillStyle = '#4a3728';
   rr(ctx, b.x - 15, y + b.h - 34, 30, 34, 5); ctx.fill();
   if (b.sign) {
-    ctx.fillStyle = 'rgba(34,48,74,0.92)';
+    ctx.fillStyle = dark > 0.3 ? 'rgba(120,20,90,0.94)' : 'rgba(34,48,74,0.92)';
     const label = `${b.icon || ''} ${b.sign}`;
     ctx.font = 'bold 19px system-ui, sans-serif';
     const tw = ctx.measureText(label).width + 26;
@@ -605,6 +667,31 @@ function drawLampGlow(ctx, view, state, dark) {
   ctx.restore();
 }
 
+function drawClouds(ctx, view, state) {
+  ctx.save();
+  for (let i = 0; i < 9; i++) {
+    const x = ((i * 397 + state.time * (9 + i * 2)) % (view.w + 420)) - 210;
+    const y = 36 + (i * 83) % Math.max(120, view.h * 0.42);
+    const s = 0.7 + (i % 3) * 0.28;
+    ctx.fillStyle = `rgba(255,255,255,${0.34 - darkness(state.hour) * 0.22})`;
+    for (const [dx, dy, rr2] of [[0,0,44],[-40,10,32],[42,10,34],[4,-16,34]]) {
+      ctx.beginPath(); ctx.ellipse(x + dx * s, y + dy * s, rr2 * s, rr2 * 0.52 * s, 0, 0, TAU); ctx.fill();
+    }
+  }
+  // Birds by day.
+  if (darkness(state.hour) < 0.3) {
+    ctx.strokeStyle = 'rgba(34,48,74,0.65)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const x = ((i * 211 + state.time * 34) % (view.w + 160)) - 80;
+      const y = 64 + (i * 47) % 150 + Math.sin(state.time * 3 + i) * 5;
+      const flap = Math.sin(state.time * 9 + i * 2) * 5;
+      ctx.beginPath();
+      ctx.moveTo(x - 11, y + flap); ctx.quadraticCurveTo(x, y - 5, x, y);
+      ctx.quadraticCurveTo(x, y - 5, x + 11, y + flap); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 function drawRain(ctx, view, state) {
   ctx.save();
   ctx.strokeStyle = 'rgba(190,220,255,0.55)';
@@ -641,7 +728,7 @@ export function drawHud(ctx, view, state) {
   ctx.fillText(`Day 1  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${state.raining ? '🌧 Rain' : state.hour > 18.5 || state.hour < 6 ? '🌙 Night' : '☀ Sunny'}`, 34, 74);
   ctx.fillStyle = COLORS.ink;
   ctx.font = 'bold 16px system-ui, sans-serif';
-  ctx.fillText(`💰 ¥${state.money}   🐟 ${state.cansTaken}/30   📍 ${state.discovered.size}/10`, 34, 98);
+  ctx.fillText(`💰 ¥${state.money}   🐟 ${state.cansTaken}/${state.cans.length}   📍 ${state.discovered.size}/${LANDMARKS.length}`, 34, 98);
   // Stamina bar.
   ctx.fillStyle = 'rgba(34,48,74,0.18)';
   rr(ctx, 206, 62, 92, 10, 5); ctx.fill();
@@ -651,7 +738,7 @@ export function drawHud(ctx, view, state) {
   // Quest tracker, top centre.
   const q = QUESTS[state.questIndex];
   if (q) {
-    const label = `⭐ Quest ${state.questIndex + 1}/6 — ${q.title}`;
+    const label = `⭐ Quest ${state.questIndex + 1}/${QUESTS.length} — ${q.title}`;
     ctx.font = 'bold 17px system-ui, sans-serif';
     const tw = Math.min(w - 680, ctx.measureText(label).width + 44);
     panel(ctx, w / 2 - tw / 2, 16, tw, 66, 'rgba(255,248,234,0.95)');
@@ -814,8 +901,8 @@ export function drawOverlay(ctx, view, state) {
     ctx.shadowBlur = 8;
     ctx.font = '20px system-ui, sans-serif';
     ctx.fillStyle = '#eaf1fb';
-    ctx.fillText('A junior clerk cat. One hundred billion. Six trials of independent living.', w / 2, h * 0.30 + 96);
-    ctx.fillText('Explore Jinghai City on foot or by bicycle — market, tower, river bridges, food street.', w / 2, h * 0.30 + 126);
+    ctx.fillText('A junior clerk cat. One hundred billion. Nine trials of independent living.', w / 2, h * 0.30 + 96);
+    ctx.fillText('16 landmarks · 16 citizens · boats, metro, fishing, Ferris wheel — one living city.', w / 2, h * 0.30 + 126);
     const pulse = 1 + Math.sin(state.time * 3.4) * 0.03;
     ctx.save();
     ctx.translate(w / 2, h * 0.72);
@@ -837,7 +924,7 @@ export function drawOverlay(ctx, view, state) {
     ctx.font = '20px system-ui, sans-serif';
     ctx.fillStyle = '#5a6a84';
     ctx.fillText('Daju signed with his right paw. The coward clause stays unsigned.', w / 2, h * 0.24 + 122);
-    ctx.fillText(`Fish cans ${state.cansTaken}/30 · Landmarks ${state.discovered.size}/10 · Money ¥${state.money}`, w / 2, h * 0.24 + 162);
+    ctx.fillText(`Fish cans ${state.cansTaken}/${state.cans.length} · Landmarks ${state.discovered.size}/${LANDMARKS.length} · Money ¥${state.money}`, w / 2, h * 0.24 + 162);
     ctx.fillText('“Today, I clocked out alive.” — Daju', w / 2, h * 0.24 + 206);
     ctx.fillStyle = COLORS.accent;
     rr(ctx, w / 2 - 170, h * 0.24 + 238, 340, 56, 28); ctx.fill();

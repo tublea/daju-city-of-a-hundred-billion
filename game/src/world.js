@@ -29,6 +29,12 @@ export const LANDMARKS = [
   { id: 'food', name: 'East Food Street', icon: '🍜', x: 3120, y: 1050, w: 280, h: 220, color: '#f5cfcf', roof: '#a03c50', floors: 3, sign: '东岸美食街' },
   { id: 'school', name: 'Kitten School', icon: '🎒', x: 3120, y: 2050, w: 260, h: 200, color: '#d8ecd2', roof: '#4f7d6a', floors: 3, sign: '小猫小学' },
   { id: 'bank', name: 'Grandpa’s Bank', icon: '🏦', x: 2150, y: 560, w: 260, h: 220, color: '#e8eef4', roof: '#8a6d3b', floors: 5, sign: '大橘银行' },
+  { id: 'library', name: 'Jinghai Library', icon: '📚', x: 620, y: 560, w: 260, h: 200, color: '#e6ddf5', roof: '#5d4a8c', floors: 4, sign: '京海图书馆' },
+  { id: 'gym', name: 'Paw Power Gym', icon: '🏋️', x: 1120, y: 1560, w: 240, h: 190, color: '#d2e8e4', roof: '#1f7a6d', floors: 3, sign: '爪力健身房' },
+  { id: 'cinema', name: 'Starlight Cinema', icon: '🎬', x: 3120, y: 560, w: 280, h: 210, color: '#f5d6e8', roof: '#8c2f5d', floors: 4, sign: '星光影院' },
+  { id: 'metro', name: 'Metro Station', icon: '🚇', x: 1430, y: 1980, w: 0, h: 0, prop: 'metro' },
+  { id: 'harbor', name: 'Riverside Harbor', icon: '⛵', x: 2380, y: 2220, w: 0, h: 0, prop: 'harbor' },
+  { id: 'ferris', name: 'Grandpa’s Ferris Wheel', icon: '🎡', x: 2280, y: 2070, w: 0, h: 0, prop: 'ferris' },
 ];
 
 export const PARK = { x: 1760, y: 1960, w: 640, h: 470 };
@@ -115,10 +121,15 @@ export function buildProps() {
   props.push({ kind: 'busstop', x: 830, y: 1900 });
   props.push({ kind: 'fountain', x: PLAZA.x + PLAZA.w / 2, y: PLAZA.y + PLAZA.h / 2 });
   props.push({ kind: 'statue', x: 1620, y: 820 });
+  props.push({ kind: 'ferris', x: 2280, y: 2070 });
+  props.push({ kind: 'metro', x: 1430, y: 1980 });
+  props.push({ kind: 'harbor', x: 2380, y: 2220 });
+  for (let i = 0; i < 10; i++) props.push({ kind: 'stall', x: 2980 + (i % 5) * 66, y: 1265 + Math.floor(i / 5) * 62, hue: rand() });
+  for (let i = 0; i < 18; i++) props.push({ kind: 'flower', x: PARK.x + 40 + rand() * (PARK.w - 80), y: PARK.y + 40 + rand() * (PARK.h - 80), hue: rand() });
   return props;
 }
 
-/** Golden fish cans: the collectible that funds Daju's lunch. */
+/** 50 golden fish cans hidden city-wide: the collectible that funds Daju's lunch. */
 export function buildCollectibles() {
   const rand = mulberry32(99);
   const cans = [];
@@ -127,7 +138,7 @@ export function buildCollectibles() {
     [2920, 1860], [3370, 360], [330, 2320], [2050, 2200], [3120, 1360],
   ];
   for (const [x, y] of spots) cans.push({ x, y, taken: false, bob: rand() * 6 });
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 40; i++) {
     const onY = rand() < 0.5;
     cans.push({
       x: onY ? 120 + rand() * (WORLD.width - 240) : ROADS_X[Math.floor(rand() * ROADS_X.length)],
