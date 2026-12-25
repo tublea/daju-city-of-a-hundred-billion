@@ -63,7 +63,7 @@ starting today.
 - `game/src/world.js` — deterministic city generation (buildings, trees,
   props, collectibles) and collision queries.
 - `game/src/story.js` — quest chain, NPC cast and dialogue.
-- `game/src/render.js` — oblique top-down renderer, HUD, minimap, overlays.
+- `game/src/render.js` — 2.5D oblique-projection renderer (extruded buildings, long shadows, depth haze), HUD, minimap, overlays.
 - `game/src/audio.js` — WebAudio-synthesised music and sound effects.
 - `game/src/main.js` — game loop, input, simulation, screenshot staging
   (`?shot=city|quest|bike|night`).

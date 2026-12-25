@@ -1,4 +1,4 @@
-// Renderer: oblique top-down canvas art, all drawn in code.
+// Renderer: 2.5D oblique-projection canvas art, all drawn in code.
 //
 // Buildings are extruded boxes (roof + front wall + side wall) whose height
 // grows with their floor count, so the Office Core towers over Old Town.
@@ -58,6 +58,19 @@ export function drawWorld(ctx, view, state) {
     g.addColorStop(0, `rgba(255,140,66,${0.30 * sunset})`);
     g.addColorStop(1, `rgba(190,60,120,${0.20 * sunset})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }
+  // Depth cueing: far (top) haze fades into sky light, near (bottom)
+  // foreground darkens slightly — cheap aerial perspective for 2.5D depth.
+  const haze = ctx.createLinearGradient(0, 0, 0, h);
+  haze.addColorStop(0, `rgba(210,232,255,${0.20 - dark * 0.13})`);
+  haze.addColorStop(0.45, 'rgba(210,232,255,0)');
+  haze.addColorStop(1, 'rgba(16,24,48,0.13)');
+  ctx.fillStyle = haze; ctx.fillRect(0, 0, w, h);
+  if (dark < 0.4) { // low sun glow, top-left, source of the long shadows
+    const sun = ctx.createRadialGradient(w * 0.08, -h * 0.12, 10, w * 0.08, -h * 0.12, h * 0.85);
+    sun.addColorStop(0, `rgba(255,224,150,${0.34 - dark * 0.5})`);
+    sun.addColorStop(1, 'rgba(255,224,150,0)');
+    ctx.fillStyle = sun; ctx.fillRect(0, 0, w, h);
   }
   drawClouds(ctx, view, state);
   if (state.raining) drawRain(ctx, view, state);
@@ -467,128 +480,163 @@ function drawSorted(ctx, view, state) {
 }
 
 function drawBuilding(ctx, b, state) {
-  const lift = Math.min(150, 14 + b.floors * 11);
-  const x = b.x - b.w / 2, y = b.y - b.h / 2;
+  // 2.5D oblique projection: the roof plane is shifted north-west of the
+  // footprint by (dx, lift), exposing a sunlit south face and a shaded
+  // east face. Height grows with floors, so towers loom over Old Town.
+  const lift = Math.min(260, 34 + b.floors * 22);
+  const roofH = b.h * 0.58; // foreshortened roof depth: the 2.5D cue
+  const dx = lift * 0.38;
+  const x = b.x - b.w / 2, y = b.y - b.h / 2;      // footprint NW corner
+  const rx = x - dx, ry = y + b.h - lift - roofH;                // roof NW corner
   const dark = darkness(state.hour);
-  // Long soft shadow cast to the south-east.
+  const poly = (pts, fill) => {
+    ctx.fillStyle = fill; ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath(); ctx.fill();
+  };
+  // Long cast shadow to the south-east, length proportional to height.
+  const shx = lift * 0.85, shy = lift * 0.5;
+  poly([[x, y + b.h], [x + b.w, y + b.h], [x + b.w + shx, y + b.h + shy],
+        [x + shx, y + b.h + shy]], 'rgba(28,42,68,0.16)');
+  poly([[x + b.w, y], [x + b.w + shx, y + shy], [x + b.w + shx, y + b.h + shy],
+        [x + b.w, y + b.h]], 'rgba(28,42,68,0.10)');
   ctx.fillStyle = 'rgba(28,42,68,0.20)';
-  rr(ctx, x + 22, y + 20, b.w, b.h, 10); ctx.fill();
-  ctx.fillStyle = 'rgba(28,42,68,0.10)';
-  rr(ctx, x + 40, y + 34, b.w, b.h, 12); ctx.fill();
-  // Side wall with its own lit windows.
-  const sideGrad = ctx.createLinearGradient(x + b.w, y - lift, x + b.w, y + b.h);
-  sideGrad.addColorStop(0, shade(b.color, 0.78));
-  sideGrad.addColorStop(1, shade(b.color, 0.58));
-  ctx.fillStyle = sideGrad;
-  ctx.fillRect(x + b.w - 26, y + b.h - lift, 26, lift);
-  // Front wall: vertical gradient + floor bands.
-  const wallGrad = ctx.createLinearGradient(x, y + b.h - lift, x, y + b.h);
-  wallGrad.addColorStop(0, shade(b.color, 1.02));
-  wallGrad.addColorStop(1, shade(b.color, 0.8));
-  ctx.fillStyle = wallGrad;
-  ctx.fillRect(x, y + b.h - lift, b.w, lift);
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  for (let fy = y + b.h - lift + 28; fy < y + b.h - 6; fy += 30) ctx.fillRect(x, fy, b.w, 3);
-  // Roof: parapet, tiled gradient surface, inner court.
-  const roofGrad = ctx.createLinearGradient(x, y - lift, x + b.w, y - lift + b.h);
-  roofGrad.addColorStop(0, shade(b.roof, 1.16));
-  roofGrad.addColorStop(0.55, b.roof);
-  roofGrad.addColorStop(1, shade(b.roof, 0.82));
-  ctx.fillStyle = shade(b.roof, 0.66);
-  rr(ctx, x - 7, y - lift - 5, b.w + 14, b.h + 12, 10); ctx.fill();
-  ctx.fillStyle = roofGrad;
-  rr(ctx, x - 3, y - lift - 3, b.w + 6, b.h + 6, 8); ctx.fill();
-  // Roof tile seams.
-  ctx.strokeStyle = 'rgba(0,0,0,0.13)'; ctx.lineWidth = 2;
-  for (let tx = x + 22; tx < x + b.w - 8; tx += 30) {
-    ctx.beginPath(); ctx.moveTo(tx, y - lift + 4); ctx.lineTo(tx, y - lift + b.h - 4); ctx.stroke();
+  rr(ctx, x + 8, y + b.h - 6, b.w + 14, 16, 8); ctx.fill(); // contact shadow
+  // East face (shaded) with its own window grid in parallelogram space.
+  const eastGrad = ctx.createLinearGradient(rx + b.w, ry, x + b.w, y + b.h);
+  eastGrad.addColorStop(0, shade(b.color, 0.72));
+  eastGrad.addColorStop(1, shade(b.color, 0.5));
+  poly([[rx + b.w, ry], [x + b.w, y], [x + b.w, y + b.h], [rx + b.w, ry + roofH]], eastGrad);
+  // South face (sunlit).
+  const southGrad = ctx.createLinearGradient(rx, ry + roofH, x, y + b.h);
+  southGrad.addColorStop(0, shade(b.color, 1.06));
+  southGrad.addColorStop(1, shade(b.color, 0.82));
+  poly([[rx, ry + roofH], [rx + b.w, ry + roofH], [x + b.w, y + b.h], [x, y + b.h]], southGrad);
+  // Floor bands on both faces.
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2.4;
+  const rows = Math.max(1, Math.floor(lift / 30));
+  for (let r = 1; r <= rows; r++) {
+    const t = r / (rows + 0.4);
+    ctx.beginPath();
+    ctx.moveTo(rx + dx * t, ry + roofH + lift * t);
+    ctx.lineTo(rx + b.w + dx * t, ry + roofH + lift * t);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(rx + b.w + dx * t, ry + lift * t);
+    ctx.lineTo(rx + b.w + dx * t, ry + roofH + lift * t);
+    ctx.stroke();
   }
-  for (let ty = y - lift + 24; ty < y - lift + b.h - 8; ty += 30) {
-    ctx.beginPath(); ctx.moveTo(x + 4, ty); ctx.lineTo(x + b.w - 4, ty); ctx.stroke();
+  // Corner edge highlight where the two faces meet.
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(rx + b.w, ry + roofH); ctx.lineTo(x + b.w, y + b.h); ctx.stroke();
+  // Roof: parapet, tiled gradient surface.
+  const roofGrad = ctx.createLinearGradient(rx, ry, rx + b.w, ry + roofH);
+  roofGrad.addColorStop(0, shade(b.roof, 1.22));
+  roofGrad.addColorStop(0.55, b.roof);
+  roofGrad.addColorStop(1, shade(b.roof, 0.8));
+  ctx.fillStyle = shade(b.roof, 0.62);
+  rr(ctx, rx - 7, ry - 5, b.w + 14, roofH + 12, 10); ctx.fill();
+  ctx.fillStyle = roofGrad;
+  rr(ctx, rx - 3, ry - 3, b.w + 6, roofH + 6, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.13)'; ctx.lineWidth = 2;
+  for (let tx = rx + 22; tx < rx + b.w - 8; tx += 30) {
+    ctx.beginPath(); ctx.moveTo(tx, ry + 4); ctx.lineTo(tx, ry + roofH - 4); ctx.stroke();
+  }
+  for (let ty = ry + 24; ty < ry + roofH - 8; ty += 30) {
+    ctx.beginPath(); ctx.moveTo(rx + 4, ty); ctx.lineTo(rx + b.w - 4, ty); ctx.stroke();
   }
   // Skylight strip catching the sky.
-  ctx.fillStyle = dark > 0.3 ? 'rgba(255,217,122,0.85)' : 'rgba(190,227,245,0.8)';
-  rr(ctx, x + b.w * 0.18, y - lift + b.h * 0.16, b.w * 0.3, 15, 6); ctx.fill();
+  ctx.fillStyle = dark > 0.3 ? 'rgba(255,217,122,0.85)' : 'rgba(190,227,245,0.85)';
+  rr(ctx, rx + b.w * 0.18, ry + roofH * 0.16, b.w * 0.3, 15, 6); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
-  rr(ctx, x + b.w * 0.18, y - lift + b.h * 0.16, b.w * 0.3, 15, 6); ctx.stroke();
+  rr(ctx, rx + b.w * 0.18, ry + roofH * 0.16, b.w * 0.3, 15, 6); ctx.stroke();
   // Rooftop garden / pool on some buildings.
   if (b.seed > 0.62 && !b.tower) {
     ctx.fillStyle = '#57b25e';
-    rr(ctx, x + b.w * 0.56, y - lift + b.h * 0.52, b.w * 0.34, b.h * 0.34, 10); ctx.fill();
+    rr(ctx, rx + b.w * 0.56, ry + roofH * 0.52, b.w * 0.34, roofH * 0.34, 10); ctx.fill();
     ctx.fillStyle = '#7ac74f';
     for (let i = 0; i < 7; i++) {
       ctx.beginPath();
-      ctx.arc(x + b.w * (0.62 + hash2(i, b.seed * 99) * 0.22), y - lift + b.h * (0.58 + hash2(i, b.seed * 57) * 0.22), 8, 0, TAU);
+      ctx.arc(rx + b.w * (0.62 + hash2(i, b.seed * 99) * 0.22), ry + roofH * (0.58 + hash2(i, b.seed * 57) * 0.22), 8, 0, TAU);
       ctx.fill();
     }
     ctx.fillStyle = '#ff8fab';
     for (let i = 0; i < 5; i++) {
       ctx.beginPath();
-      ctx.arc(x + b.w * (0.6 + hash2(i, b.seed * 31) * 0.26), y - lift + b.h * (0.56 + hash2(i, b.seed * 77) * 0.26), 3.4, 0, TAU);
+      ctx.arc(rx + b.w * (0.6 + hash2(i, b.seed * 31) * 0.26), ry + roofH * (0.56 + hash2(i, b.seed * 77) * 0.26), 3.4, 0, TAU);
       ctx.fill();
     }
   } else if (b.seed < 0.3 && !b.tower) {
     ctx.fillStyle = '#4fc3e8';
-    rr(ctx, x + b.w * 0.58, y - lift + b.h * 0.5, b.w * 0.32, b.h * 0.36, 14); ctx.fill();
+    rr(ctx, rx + b.w * 0.58, ry + roofH * 0.5, b.w * 0.32, roofH * 0.36, 14); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3;
-    rr(ctx, x + b.w * 0.58, y - lift + b.h * 0.5, b.w * 0.32, b.h * 0.36, 14); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(x + b.w * 0.7, y - lift + b.h * 0.66, 16, Math.PI * 1.1, Math.PI * 1.9);
-    ctx.stroke();
+    rr(ctx, rx + b.w * 0.58, ry + roofH * 0.5, b.w * 0.32, b.h * 0.36, 14); ctx.stroke();
   }
-  // AC units with fan circles.
+  // AC units with fan circles, themselves tiny extruded boxes.
   const units = 1 + Math.floor(b.seed * 3);
   for (let i = 0; i < units; i++) {
-    const ux = x + 16 + ((b.seed * 997 + i * 61) % Math.max(20, b.w - 52));
-    const uy = y - lift + 14 + ((b.seed * 613 + i * 47) % Math.max(16, b.h - 48));
-    ctx.fillStyle = 'rgba(240,244,248,0.92)';
+    const ux = rx + 16 + ((b.seed * 997 + i * 61) % Math.max(20, b.w - 52));
+    const uy = ry + 14 + ((b.seed * 613 + i * 47) % Math.max(16, roofH - 48));
+    ctx.fillStyle = 'rgba(120,135,155,0.9)';
+    ctx.fillRect(ux + 3, uy + 14, 26, 7);
+    ctx.fillStyle = 'rgba(240,244,248,0.95)';
     rr(ctx, ux, uy, 26, 20, 4); ctx.fill();
     ctx.strokeStyle = 'rgba(90,105,125,0.7)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(ux + 13, uy + 10, 6.5, 0, TAU); ctx.stroke();
   }
   if (b.tower) {
     ctx.strokeStyle = '#ffe9a3'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(b.x, b.y - lift, 52, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(rx + b.w / 2, ry + roofH / 2, 52, 0, TAU); ctx.stroke();
     ctx.fillStyle = '#ffe9a3'; ctx.font = 'bold 54px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('H', b.x, b.y - lift + 19);
-    // Antenna with blinking beacon.
+    ctx.fillText('H', rx + b.w / 2, ry + roofH / 2 + 19);
     ctx.strokeStyle = '#46536b'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(b.x + b.w * 0.32, y - lift + 20); ctx.lineTo(b.x + b.w * 0.32, y - lift - 58); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rx + b.w * 0.82, ry + 20); ctx.lineTo(rx + b.w * 0.82, ry - 58); ctx.stroke();
     if (Math.sin(state.time * 3.2) > 0) {
       ctx.fillStyle = '#ff5252';
-      ctx.beginPath(); ctx.arc(b.x + b.w * 0.32, y - lift - 62, 6, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(rx + b.w * 0.82, ry - 62, 6, 0, TAU); ctx.fill();
     }
   }
-  // Windows: framed, some curtained, warm glow spilling at night.
+  // Windows on the south face: parallelogram panes following the shear.
   const cols = Math.max(2, Math.floor(b.w / 34));
-  const rows = Math.max(1, Math.floor(lift / 30));
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const litSeed = (b.seed * 7919 + r * 131 + c * 17) % 1;
       const lit = litSeed < 0.18 + dark * 0.62;
-      const wx = x + 14 + c * ((b.w - 28) / Math.max(1, cols - 1 || 1));
-      const wy = y + b.h - lift + 10 + r * 30;
+      const u = 14 + c * ((b.w - 28) / Math.max(1, cols - 1 || 1));
+      const v = 8 + r * 30;                       // depth down the face
+      const wx = rx + u + dx * (v / lift), wy = ry + roofH + v;
+      const skew = dx * (18 / lift);
       if (lit && dark > 0.25) {
-        ctx.fillStyle = `rgba(255,196,86,${0.22 * dark})`;
+        ctx.fillStyle = `rgba(255,196,86,${0.20 * dark})`;
         ctx.beginPath(); ctx.arc(wx, wy + 9, 17, 0, TAU); ctx.fill();
       }
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.fillRect(wx - 8.5, wy - 1.5, 17, 21);
-      const winGrad = ctx.createLinearGradient(wx, wy, wx, wy + 18);
-      if (lit) { winGrad.addColorStop(0, '#ffe9a3'); winGrad.addColorStop(1, '#ffb84d'); }
-      else { winGrad.addColorStop(0, '#a8cdea'); winGrad.addColorStop(1, '#5d84ad'); }
-      ctx.fillStyle = winGrad;
-      ctx.fillRect(wx - 7, wy, 14, 18);
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx, wy + 18); ctx.stroke();
-      if (litSeed > 0.55 && litSeed < 0.72) { // curtain
-        ctx.fillStyle = 'rgba(255,143,171,0.85)';
-        ctx.fillRect(wx - 7, wy, 6, 18);
+      poly([[wx - 8.5, wy - 1.5], [wx + 8.5, wy - 1.5],
+            [wx + 8.5 + skew, wy + 19.5], [wx - 8.5 + skew, wy + 19.5]],
+           'rgba(255,255,255,0.85)');
+      poly([[wx - 7, wy], [wx + 7, wy], [wx + 7 + skew, wy + 18], [wx - 7 + skew, wy + 18]],
+           lit ? '#ffd97a' : '#7fa8c9');
+      if (litSeed > 0.55 && litSeed < 0.72) {
+        poly([[wx - 7, wy], [wx - 1, wy], [wx - 1 + skew, wy + 18], [wx - 7 + skew, wy + 18]],
+             'rgba(255,143,171,0.85)');
       }
     }
   }
-  // Striped awning + door + step.
+  // Windows on the shaded east face, dimmer, sheared the other way.
+  const ecols = Math.max(1, Math.floor(b.h / 44));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < ecols; c++) {
+      const litSeed = (b.seed * 104729 + r * 57 + c * 23) % 1;
+      const lit = litSeed < 0.14 + dark * 0.55;
+      const along = (20 + c * ((b.h - 40) / Math.max(1, ecols - 1 || 1))) * 0.58;
+      const v = 8 + r * 30;
+      const wx = rx + b.w + dx * (v / lift), wy = ry + along + v;
+      const skew = dx * (16 / lift);
+      poly([[wx, wy], [wx + 11, wy + 5], [wx + 11 + skew, wy + 21], [wx + skew, wy + 16]],
+           lit ? '#e8b95e' : '#5d84ad');
+    }
+  }
+  // Striped awning + door on the south face base.
   const awn = ['#ff6b6b', '#19b5a6', '#ffa94d', '#4dabf7'][Math.floor(b.seed * 4)];
   for (let i = 0; i < 6; i++) {
     ctx.fillStyle = i % 2 ? '#fff8ea' : awn;
@@ -603,31 +651,40 @@ function drawBuilding(ctx, b, state) {
   rr(ctx, b.x - 15, y + b.h - 34, 30, 34, 5); ctx.fill();
   ctx.fillStyle = dark > 0.3 ? '#ffd97a' : '#bfe3f5';
   rr(ctx, b.x - 10, y + b.h - 29, 20, 13, 3); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.16)';
-  ctx.fillRect(b.x - 24, y + b.h, 48, 6);
   if (b.sign) {
     const label = `${b.icon || ''} ${b.sign}`;
     ctx.font = 'bold 19px system-ui, sans-serif';
     const tw = ctx.measureText(label).width + 26;
+    const sxp = rx + b.w / 2;
     ctx.save();
     if (dark > 0.28) { ctx.shadowColor = '#ff6b9d'; ctx.shadowBlur = 18; }
     ctx.fillStyle = dark > 0.3 ? 'rgba(120,20,90,0.96)' : 'rgba(34,48,74,0.94)';
-    rr(ctx, b.x - tw / 2, y - lift - 42, tw, 30, 9); ctx.fill();
+    rr(ctx, sxp - tw / 2, ry - 42, tw, 30, 9); ctx.fill();
     ctx.restore();
     ctx.strokeStyle = dark > 0.3 ? 'rgba(255,183,213,0.9)' : 'rgba(255,217,122,0.75)';
     ctx.lineWidth = 2;
-    rr(ctx, b.x - tw / 2, y - lift - 42, tw, 30, 9); ctx.stroke();
+    rr(ctx, sxp - tw / 2, ry - 42, tw, 30, 9); ctx.stroke();
     ctx.fillStyle = '#fff8ea'; ctx.textAlign = 'center';
-    ctx.fillText(label, b.x, y - lift - 20);
+    ctx.fillText(label, sxp, ry - 20);
   }
 }
 
 function drawTree(ctx, t, state) {
   const sway = Math.sin(state.time * 1.4 + t.seed * 9) * 2;
-  ctx.fillStyle = 'rgba(30,60,30,0.22)';
-  ctx.beginPath(); ctx.ellipse(t.x + 8, t.y + 8, t.r * 0.9, t.r * 0.4, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#7d5433';
-  ctx.fillRect(t.x - 4, t.y - 12, 8, 18);
+  ctx.fillStyle = 'rgba(30,60,30,0.20)';
+  ctx.beginPath(); ctx.ellipse(t.x + t.r * 0.85, t.y + 12, t.r * 1.25, t.r * 0.42, 0.18, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(30,60,30,0.26)';
+  ctx.beginPath(); ctx.ellipse(t.x + 4, t.y + 9, t.r * 0.62, t.r * 0.3, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#6d4729';
+  ctx.beginPath();
+  ctx.moveTo(t.x - 5, t.y + 8); ctx.lineTo(t.x - 2.5, t.y - t.r * 0.75);
+  ctx.lineTo(t.x + 2.5, t.y - t.r * 0.75); ctx.lineTo(t.x + 5, t.y + 8);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#6d4729'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(t.x, t.y - t.r * 0.45); ctx.lineTo(t.x - t.r * 0.4, t.y - t.r * 0.8);
+  ctx.moveTo(t.x, t.y - t.r * 0.55); ctx.lineTo(t.x + t.r * 0.42, t.y - t.r * 0.92);
+  ctx.stroke();
   const greens = ['#3f9e4d', '#57b25e', '#2f8f57', '#7ac74f'];
   const base = greens[Math.floor(t.hue * greens.length)];
   const canopy = ctx.createRadialGradient(t.x - t.r * 0.3 + sway, t.y - t.r * 1.05, t.r * 0.15, t.x + sway, t.y - t.r * 0.7, t.r * 1.35);
@@ -661,8 +718,8 @@ function drawCar(ctx, car) {
   ctx.save();
   ctx.translate(car.x, car.y);
   ctx.rotate(car.angle);
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  rr(ctx, -34, -13, 72, 32, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(20,32,58,0.28)';
+  rr(ctx, -28, -6, 74, 32, 10); ctx.fill();
   ctx.fillStyle = car.color;
   rr(ctx, -38, -19, 76, 38, 12); ctx.fill();
   ctx.fillStyle = shade(car.color, 1.12);
@@ -705,8 +762,10 @@ export function drawAnimal(ctx, npc, state, isPlayer = false) {
   const dir = npc.dirX < -0.1 ? -1 : 1;
   ctx.save();
   ctx.translate(npc.x, npc.y - bob);
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
-  ctx.beginPath(); ctx.ellipse(0, 17 + bob, 17, 6, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(20,32,58,0.16)';
+  ctx.beginPath(); ctx.ellipse(13, 19 + bob, 21, 6.5, 0.15, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(20,32,58,0.28)';
+  ctx.beginPath(); ctx.ellipse(1, 18 + bob, 15, 5.5, 0, 0, TAU); ctx.fill();
   // Tail
   ctx.strokeStyle = isPlayer ? '#e07b12' : npc.color;
   ctx.lineWidth = 6; ctx.lineCap = 'round';
