@@ -513,7 +513,7 @@ function stageShot(name) {
   const p = state.player;
   if (name === 'city') {
     state.screen = 'title';
-    p.x = 1750; p.y = 1050; state.hour = 10.4; state.zoom = 0.62;
+    p.x = 1750; p.y = 1050; state.hour = 10.4; state.zoom = 0.78;
     state.questIndex = 1; state.cansTaken = 12; state.money = 260;
     state.discovered = new Set(['home', 'bus', 'tower', 'cafe', 'library', 'plaza']); state.achievements = new Set(['clockin','cyclist','cans10']);
   } else if (name === 'quest') {
@@ -531,11 +531,11 @@ function stageShot(name) {
     toast('🚲 Crossing the Rainbow Bridge — East Food Street ahead!', 999);
   } else if (name === 'night') {
     state.screen = 'play';
-    p.x = 3060; p.y = 1310; state.hour = 20.7; state.zoom = 1.02;
+    p.x = 2280; p.y = 2360; state.hour = 20.7; state.zoom = 0.8;
     state.questIndex = 7; state.cansTaken = 38; state.money = 640;
     state.discovered = new Set(['home','bus','tower','cafe','market','bridge','food','park','library','gym','cinema','ferris']); state.achievements = new Set(['clockin','cyclist','cans10','shopper','metro','explore8','rich','secret']);
-    state.dialogue = { lines: [['Chef Bao','Night market is glowing, billionaire! Noodles first.'],['Daju','One bowl. Then I sign my future.']], index: 0, onDone: null };
-    for (let i = 0; i < 5; i++) burst(2900 + i * 110, 980 + (i % 2) * 70, ['#ff6b9d','#ffc93c','#69db7c','#4dabf7','#b197fc'][i], 26, 'spark');
+    state.dialogue = { lines: [['Operator Lan','Grandpa built this wheel for you, Daju. One ride?'],['Daju','One ride. Then I sign my future.']], index: 0, onDone: null };
+    for (let i = 0; i < 5; i++) burst(2080 + i * 100, 1850 + (i % 2) * 70, ['#ff6b9d','#ffc93c','#69db7c','#4dabf7','#b197fc'][i], 26, 'spark');
   }
   // Settle traffic/NPCs into the staged frame.
   for (let i = 0; i < 90; i++) { updateTraffic(1 / 30); updateNpcs(1 / 30); }
